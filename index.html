@@ -338,7 +338,7 @@ function moveStudentToClass(oldCid,name,newCid){if(!oldCid||!newCid||oldCid===ne
  oldS.forEach(function(s){if(!s.rows||s.rows[name]===undefined)return;var k=(s.date||'')+'|'+(s.slot||'');var ns=byKey[k];if(!ns){ns={date:s.date,slot:s.slot||'',theme:'',high:'',improve:'',rows:{}};newS.push(ns);byKey[k]=ns;}ns.rows=ns.rows||{};if(ns.rows[name]===undefined)ns.rows[name]=s.rows[name];delete s.rows[name];});
  newS.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
  STATE.addedStudents=STATE.addedStudents||{};STATE.addedStudents[newCid]=STATE.addedStudents[newCid]||[];if(STATE.addedStudents[newCid].indexOf(name)<0)STATE.addedStudents[newCid].push(name);if(STATE.addedStudents[oldCid])STATE.addedStudents[oldCid]=STATE.addedStudents[oldCid].filter(function(n){return n!==name;});
- ['students','archived','dollarAdj','dollarAdjNote','coordNotes','parentDevNote','attnResolved'].forEach(function(kk){var o=STATE[kk];if(!o)return;var ok=oldCid+'::'+name,nk=newCid+'::'+name;if(o[ok]!==undefined){o[nk]=o[ok];delete o[ok];}});
+ ['students','archived','dollarAdj','dollarAdj2','dollarAdjNote','coordNotes','parentDevNote','attnResolved'].forEach(function(kk){var o=STATE[kk];if(!o)return;var ok=oldCid+'::'+name,nk=newCid+'::'+name;if(o[ok]!==undefined){o[nk]=o[ok];delete o[ok];}});
  var sk=STATE.skills;if(sk&&sk[oldCid]){sk[newCid]=sk[newCid]||{};Object.keys(sk[oldCid]).forEach(function(per){var pm=sk[oldCid][per];if(pm&&pm[name]!==undefined){sk[newCid][per]=sk[newCid][per]||{};sk[newCid][per][name]=pm[name];delete pm[name];}});}
  tombstone('stu|'+oldCid+'|'+name);}
 function saveStudentMeta(cid,name){const f=($("#sm_full").value||'').trim();const dob=($("#sm_dob").value||'').trim();const sel=$("#sm_class");const newCid=sel?sel.value:cid;
@@ -460,7 +460,7 @@ const SEED_SKILLS={};
 const CLASS_BASE=JSON.parse(JSON.stringify(CLASSES));
 let STATE=load();
 try{applyClassMeta();}catch(e){}
-function blank(){return {sessions:{},skills:{},tests:{},notes:{},messages:{},actions:{},dollarAdj:{},dollarAdjNote:{},classMeta:{},customClasses:[],teacherTasks:[],taskLog:[],trials:{},projects:{},unitsAdd:{},parentDevNote:{},aiReport:{},attnResolved:{},tombstones:{}};}
+function blank(){return {sessions:{},skills:{},tests:{},notes:{},messages:{},actions:{},dollarAdj:{},dollarAdj2:{},dollarAdjNote:{},classMeta:{},customClasses:[],teacherTasks:[],taskLog:[],trials:{},projects:{},unitsAdd:{},parentDevNote:{},aiReport:{},attnResolved:{},tombstones:{}};}
 function load(){
  let s=null;
  try{const r=localStorage.getItem(LS_KEY);if(r)s=JSON.parse(r);}catch(e){}
@@ -530,7 +530,7 @@ function applyTombstones(m){var T=m&&m.tombstones;if(!T)return m;var any=false,k
 function mergeStatesForSave(base,loc){var m={},k;for(k in base)m[k]=base[k];for(k in loc)if(!(k in m))m[k]=loc[k];
  m.sessions=_mSessions(base.sessions||{},loc.sessions||{});m.addedStudents=_mAdded(base.addedStudents||{},loc.addedStudents||{});
  m.customClasses=_mById(base.customClasses||[],loc.customClasses||[]);m.teacherTasks=_mById(base.teacherTasks||[],loc.teacherTasks||[]);m.taskLog=_mById(base.taskLog||[],loc.taskLog||[]);m.patches=_mUniq(base.patches||[],loc.patches||[]);
- ['skills','tests','notes','messages','actions','dollarAdj','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','aiReport','attnResolved'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
+ ['skills','tests','notes','messages','actions','dollarAdj','dollarAdj2','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','aiReport','attnResolved'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
  /* Projects & book Units: union-by-id, richer version wins (so coordination publishes reach everyone). */
  m.projects=_mPub(base.projects||{},loc.projects||{});m.unitsAdd=_mPub(base.unitsAdd||{},loc.unitsAdd||{});
  m.tombstones=_mObj(base.tombstones||{},loc.tombstones||{});
@@ -775,12 +775,15 @@ function classStats(id){
  return{sessions:ss.length,present,absent,late,hwDone,hwMiss,dollars,total:attTotal,
   attRate:attTotal?Math.round(present/attTotal*100):null,hwRate:(hwDone+hwMiss)?Math.round(hwDone/(hwDone+hwMiss)*100):null};
 }
-function studentStats(id,name){
+function studentStats(id,name,sem){
  const ss=sessionsOf(id);let p=0,a=0,l=0,hd=0,hm=0,dollars=0,seen=0,attDen=0;
  ss.forEach(s=>{const r=(s.rows||{})[name];if(r){seen++;
   if(r.att==="Present"){p++;attDen++;}else if(r.att==="Absent"){a++;attDen++;}else if(r.att==="Late"){l++;attDen++;}
-  if(r.hw==="Done")hd++;else if(r.hw==="Didn't do")hm++;dollars+=Number(r.dollar)||0;}});
- dollars+=(STATE.dollarAdj&&STATE.dollarAdj[id+'::'+name])||0;
+  if(r.hw==="Done")hd++;else if(r.hw==="Didn't do")hm++;
+  if(!(sem===1||sem===2)||kdSemOf(s.date)===sem)dollars+=Number(r.dollar)||0;}});
+ /* Manual adjustments are kept per semester: dollarAdj = 1st sem (legacy), dollarAdj2 = 2nd sem. */
+ const a1=(STATE.dollarAdj&&STATE.dollarAdj[id+'::'+name])||0;const a2=(STATE.dollarAdj2&&STATE.dollarAdj2[id+'::'+name])||0;
+ dollars+=sem===2?a2:(sem===1?a1:(a1+a2));
  return{p,a,l,hd,hm,dollars,seen,attRate:attDen?Math.round(p/attDen*100):null,hwRate:(hd+hm)?Math.round(hd/(hd+hm)*100):null};
 }
 function weakSkills(id,name){const sk=STATE.skills[id]||{};const dev=new Set();Object.values(sk).forEach(per=>{const r=per[name];if(r)Object.entries(r).forEach(([s,v])=>{if(v==="Developing"||v==="Emerging")dev.add(s);});});return[...dev];}
@@ -815,8 +818,15 @@ function tabAttnResolved(id){const list=attnResolvedList(id);
 function pendingObs(id){const c=getClass(id);if(c.fluent)return[];const act=new Set(activeStudents(c));const out=[];sessionsOf(id).forEach(s=>{if(!s.date)return;const miss=[];const r=s.rows||{};let anyActiveObs=false;Object.keys(r).forEach(n=>{if(!act.has(n))return;const v=r[n]||{};if(v.obs&&String(v.obs).trim())anyActiveObs=true;if((v.att==='Present'||v.att==='Late')&&!(v.obs&&String(v.obs).trim()))miss.push(displayName(id,n));});
  if(!anyActiveObs){out.push({date:s.date,students:[],generalOnly:true});}
  else if(miss.length){out.push({date:s.date,students:miss});}});out.sort((a,b)=>(a.date||'').localeCompare(b.date||''));return out;}
-function kdSem(){const now=new Date();const y=now.getFullYear();const start=new Date(y,1,1);const end=new Date(y,5,30);let frac=(now-start)/(end-start);frac=Math.max(0,Math.min(1,frac));return{frac,expected:Math.round(200*frac),pct:Math.round(frac*100)};}
-function kdCheck(id){const c=getClass(id);if(!c.kidDollar)return null;const sem=kdSem();const target=Math.round(sem.expected*0.85);const behind=[];activeStudents(c).forEach(n=>{const d=studentStats(id,n).dollars;if(sem.expected>0&&d<target)behind.push({name:n,dollars:d,gap:Math.max(1,sem.expected-d)});});behind.sort((a,b)=>a.dollars-b.dollars);return{expected:sem.expected,target,pct:sem.pct,behind};}
+/* ===== Kid's Dollars by SEMESTER. Each class date counts toward 1st sem (Feb–Jul) or 2nd sem (Aug–Dec).
+   The teacher picks which semester to view (KD_SEM). This is view/accounting only — no history is changed. ===== */
+let KD_SEM=0;
+function kdSemOf(d){if(!d)return 1;var p=String(d).split('-');var m=+p[1]||1,day=+p[2]||1;if(m<7)return 1;if(m>7)return 2;return day<=20?1:2;}
+function kdCurSem(){return kdSemOf(todayISO());}
+function curKdSem(){return (KD_SEM===1||KD_SEM===2)?KD_SEM:kdCurSem();}
+function setKdSem(n,id){KD_SEM=n;try{renderClass(id);}catch(e){try{render();}catch(_){}}}
+function kdSem(sem){sem=(sem===1||sem===2)?sem:curKdSem();const now=new Date();const y=now.getFullYear();var start,end;if(sem===2){start=new Date(y,7,1);end=new Date(y,11,10);}else{start=new Date(y,1,1);end=new Date(y,5,30);}let frac=(now-start)/(end-start);frac=Math.max(0,Math.min(1,frac));return{sem:sem,frac,expected:Math.round(200*frac),pct:Math.round(frac*100)};}
+function kdCheck(id){const c=getClass(id);if(!c.kidDollar)return null;const sm=curKdSem();const sem=kdSem(sm);const target=Math.round(sem.expected*0.85);const behind=[];activeStudents(c).forEach(n=>{const d=studentStats(id,n,sm).dollars;if(sem.expected>0&&d<target)behind.push({name:n,dollars:d,gap:Math.max(1,sem.expected-d)});});behind.sort((a,b)=>a.dollars-b.dollars);return{sem:sm,expected:sem.expected,target,pct:sem.pct,behind};}
 function actionsOf(id){STATE.actions=STATE.actions||{};return STATE.actions[id]||[];}
 function studentActions(id,name){return actionsOf(id).filter(a=>a.student===name);}
 function dueLate(due){if(!due)return false;return due<todayISO();}
@@ -847,9 +857,9 @@ function actionThreadHtml(cid,a){const th=actionThread(a);if(!th.length)return '
  return `<div style="margin-top:6px;border-left:3px solid #9FB8DC;padding-left:8px">${th.map(m=>{const coord=m.by==='coord';return `<div class="small" style="margin-bottom:4px;${coord?'color:#1B4F86':''}"><b>${coord?'🧭 Coordination':'👤 '+esc(tn)}:</b> ${esc(m.text)} <span class="muted">${esc((m.ts||'').slice(0,10))}</span></div>`;}).join('')}</div>`;}
 function actionRows(id,name){const acts=studentActions(id,name);if(!acts.length)return '';
  return `<div class="acts">${acts.map(x=>`<div class="actrow ${x.done?'done':''}"><span class="fi2">${x.done?'✅':'🛠️'}</span><div style="flex:1"><b>${esc(x.solution)}</b><div class="small muted">Logged ${esc(x.date)}${x.due?` · deadline ${esc(x.due)}${(!x.done&&dueLate(x.due))?' <span class="badge b-absent">overdue</span>':''}`:''}${x.done?` · ✅ done ${esc(x.doneDate||'')}`:''}${(!x.done&&!awaitsCoord(x))?' <span class="badge b-na">🧭 coordination replied</span>':''}</div>${actionThreadHtml(id,x)}${!x.done?`<div style="margin-top:6px" class="no-print"><input class="inp" id="cmt_${x.id}" placeholder="Reply to coordination…" style="font-size:12px;padding:5px 8px;max-width:340px"> <button class="btn ghost sm" onclick="addActionComment('${id}','${x.id}','teacher',(document.getElementById('cmt_${x.id}')||{}).value)">💬 Send</button></div>`:''}</div><div style="margin-left:auto;white-space:nowrap"><button class="btn ghost sm" onclick="toggleAction('${id}','${x.id}')">${x.done?'↩ Reopen':'✓ Resolve'}</button> <button class="btn ghost sm" onclick="delAction('${id}','${x.id}')">🗑</button></div></div>`).join('')}</div>`;}
-function editDollarModal(cid,name){const cur=studentStats(cid,name).dollars;const prev=(STATE.dollarAdjNote&&STATE.dollarAdjNote[cid+'::'+name])||null;const ex=document.getElementById('dolmodal');if(ex)ex.remove();
+function editDollarModal(cid,name){const sm=curKdSem();const _nk=cid+'::'+name+(sm===2?'::s2':'');const cur=studentStats(cid,name,sm).dollars;const prev=(STATE.dollarAdjNote&&STATE.dollarAdjNote[_nk])||null;const ex=document.getElementById('dolmodal');if(ex)ex.remove();
  const w=document.createElement('div');w.id='dolmodal';w.className='od-overlay';w.style.background='rgba(4,35,66,.45)';
- w.innerHTML=`<div class="od-box" style="border-color:var(--navy);max-width:420px;text-align:left"><h2 style="color:var(--navy);font-size:19px">💵 Adjust Kid's Dollars — ${esc(displayName(cid,name))}</h2>
+ w.innerHTML=`<div class="od-box" style="border-color:var(--navy);max-width:420px;text-align:left"><h2 style="color:var(--navy);font-size:19px">💵 Adjust Kid's Dollars <span style="font-size:13px;color:var(--purple)">(${sm===2?'2nd':'1st'} semester)</span> — ${esc(displayName(cid,name))}</h2>
    <p class="small muted">Current total: <b>$${cur}</b>. Enter the corrected total and a short reason, so the change stays on record.</p>
    <label class="fl">Corrected total ($)</label><input class="inp" type="number" min="0" id="dol_new" value="${cur}">
    <label class="fl" style="margin-top:8px">Reason for the adjustment *</label><textarea class="inp" id="dol_note" placeholder="e.g. Recently joined / doesn't do homework / corrected a wrong entry"></textarea>
@@ -858,10 +868,10 @@ function editDollarModal(cid,name){const cur=studentStats(cid,name).dollars;cons
    <button class="btn ghost" onclick="document.getElementById('dolmodal').remove()">Cancel</button></div></div>`;
  document.body.appendChild(w);setTimeout(()=>{const e=$("#dol_new");if(e){e.focus();e.select();}},40);}
 function saveDollar(cid,name){const nv=Number($("#dol_new").value);if(isNaN(nv)||nv<0){toast("⚠️ Enter a valid amount");return;}const note=($("#dol_note")?$("#dol_note").value:'').trim();if(!note){toast("⚠️ Please add a short reason for the change");return;}
- let base=0;sessionsOf(cid).forEach(s=>{const r=(s.rows||{})[name];if(r)base+=Number(r.dollar)||0;});
- STATE.dollarAdj=STATE.dollarAdj||{};STATE.dollarAdj[cid+'::'+name]=nv-base;
- STATE.dollarAdjNote=STATE.dollarAdjNote||{};STATE.dollarAdjNote[cid+'::'+name]={note:note,total:nv,ts:new Date().toISOString(),by:CURRENT_EMAIL||''};
- save();const m=document.getElementById('dolmodal');if(m)m.remove();toast("✅ Kid's Dollars updated — reason saved");render();}
+ const sm=curKdSem();let base=0;sessionsOf(cid).forEach(s=>{const r=(s.rows||{})[name];if(r&&kdSemOf(s.date)===sm)base+=Number(r.dollar)||0;});
+ if(sm===2){STATE.dollarAdj2=STATE.dollarAdj2||{};STATE.dollarAdj2[cid+'::'+name]=nv-base;}else{STATE.dollarAdj=STATE.dollarAdj||{};STATE.dollarAdj[cid+'::'+name]=nv-base;}
+ STATE.dollarAdjNote=STATE.dollarAdjNote||{};STATE.dollarAdjNote[cid+'::'+name+(sm===2?'::s2':'')]={note:note,total:nv,ts:new Date().toISOString(),by:CURRENT_EMAIL||'',sem:sm};
+ const m=document.getElementById('dolmodal');if(m)m.remove();saveConfirmed("✅ Kid's Dollars updated & synced — reason saved");render();}
 function dismissKd(id){try{KD_DISMISSED.add(id);}catch(e){}render();}
 const countedStudents=()=>CLASSES.filter(c=>c.count).reduce((a,c)=>a+activeStudents(c).length,0);
 /* a real, saved report = has student attendance/observation OR a class-level note (highlights/improve/theme).
@@ -1522,16 +1532,16 @@ function tabOverview(id){
  if(_stu.length){const _tot=_stu.reduce((x,p)=>x+p.students.length,0);flags+=`<div class="flag" style="background:#FFEB3B;border-color:#FBC02D;color:#000"><span class="fi">📝</span><div style="color:#000"><b>${_tot} observation${_tot>1?'s':''} pending.</b> A student attended but has no note yet on: <b>${_stu.map(p=>esc(p.date)).join(', ')}</b>. Open <b>📖 Edit Reports</b> to complete.</div></div>`;}
  attnActiveList(id).forEach(a=>{const reasons=a.reasons.join(' · ');const ns=esc(a.name).replace(/'/g,"\\'");flags+=`<div class="flag warn"><span class="fi">🔎</span><div><b>${esc(a.name)}</b> needs attention — ${esc(reasons)}${actionRows(id,a.name)}<div style="margin-top:6px"><button class="btn ghost sm" onclick="actionModal('${id}','${ns}','${encodeURIComponent(reasons)}')">📝 Log action</button> <button class="btn ghost sm" onclick="resolveAttn('${id}','${ns}')">✅ Resolve for now</button></div></div></div>`;});
  (function(){const rc=attnResolvedList(id).length;if(rc)flags+=`<div class="flag ok"><span class="fi">🚦</span><div><b>${rc} resolved for now.</b> Moved to the <b>🚦 Resolved</b> tab to keep this view clean. They will alert again automatically on any new gap.</div></div>`;})();
- if(kd&&!KD_DISMISSED.has(id)){const goal=`<li>Semester goal: <b>$200</b> per child (Feb–Jun).</li><li>Expected by today: about <b>$${kd.expected}</b> (${kd.pct}% through the term).</li>`;if(kd.behind.length){flags+=`<div class="flag money"><span class="fi">💵</span><div><b>💵 Kid's Dollar tracker</b><ul style="margin:6px 0 0;padding-left:20px;line-height:1.6">${goal}<li><b>${kd.behind.length} child${kd.behind.length>1?'ren':''} below target:</b><ul style="margin:2px 0 0;padding-left:18px">${kd.behind.map(x=>{const ns=esc(x.name).replace(/'/g,"\\'");return `<li>${esc(displayName(id,x.name))} — <b>$${x.dollars}</b> (needs +$${x.gap}) <button class="btn ghost sm" onclick="editDollarModal('${id}','${ns}')">💵 Adjust</button></li>`;}).join('')}</ul></li><li class="muted">Ms Lidiane &amp; ${esc(c.teacher)}: reward these students in the coming classes so they catch up.</li></ul><p class="hint" style="margin:6px 0 0"><b>Adjust</b> sets a child's total manually and asks for a reason (e.g. recently joined, or doesn't do homework), so the change is on record.</p><div style="margin-top:6px"><button class="btn ghost sm" onclick="dismissKd('${id}')">✕ Dismiss</button></div></div></div>`;}else if(kd.expected>0){flags+=`<div class="flag money"><span class="fi">💵</span><div><b>💵 Kid's Dollar tracker</b><ul style="margin:6px 0 0;padding-left:20px;line-height:1.6">${goal}<li><b>All students on track. ✅</b></li></ul></div></div>`;}}
+ if(kd&&!KD_DISMISSED.has(id)){const _sl=kd.sem===2?'2nd semester (Aug–Dec)':'1st semester (Feb–Jun)';const goal=`<li>${_sl} goal: <b>$200</b> per child.</li><li>Expected by today: about <b>$${kd.expected}</b> (${kd.pct}% through the semester).</li>`;if(kd.behind.length){flags+=`<div class="flag money"><span class="fi">💵</span><div><b>💵 Kid's Dollar tracker</b><ul style="margin:6px 0 0;padding-left:20px;line-height:1.6">${goal}<li><b>${kd.behind.length} child${kd.behind.length>1?'ren':''} below target:</b><ul style="margin:2px 0 0;padding-left:18px">${kd.behind.map(x=>{const ns=esc(x.name).replace(/'/g,"\\'");return `<li>${esc(displayName(id,x.name))} — <b>$${x.dollars}</b> (needs +$${x.gap}) <button class="btn ghost sm" onclick="editDollarModal('${id}','${ns}')">💵 Adjust</button></li>`;}).join('')}</ul></li><li class="muted">Ms Lidiane &amp; ${esc(c.teacher)}: reward these students in the coming classes so they catch up.</li></ul><p class="hint" style="margin:6px 0 0"><b>Adjust</b> sets a child's total manually and asks for a reason (e.g. recently joined, or doesn't do homework), so the change is on record.</p><div style="margin-top:6px"><button class="btn ghost sm" onclick="dismissKd('${id}')">✕ Dismiss</button></div></div></div>`;}else if(kd.expected>0){flags+=`<div class="flag money"><span class="fi">💵</span><div><b>💵 Kid's Dollar tracker</b><ul style="margin:6px 0 0;padding-left:20px;line-height:1.6">${goal}<li><b>All students on track. ✅</b></li></ul></div></div>`;}}
  const recent=sessionsOf(id).slice(-5).reverse();
  const studentsTable=`<div class="card"><h3>👧 Students — ${activeStudents(c).length}</h3>
    <p class="hint">Tap <b>Report</b> for a child's development charts & summary, or <b>History</b> for everything written about them.</p>
    <div class="tbl-wrap"><table><tr><th>Name</th><th>Attendance</th><th>Homework</th>${c.kidDollar?'<th>Kid\'s $</th>':''}<th>Developing</th><th>Status & why</th><th></th></tr>
-   ${activeStudents(c).map(n=>{const st=studentStats(id,n);const weak=weakSkills(id,n);const a=att.find(x=>x.name===n);const ns=esc(n).replace(/'/g,"\\'");
+   ${activeStudents(c).map(n=>{const st=studentStats(id,n);const dsem=c.kidDollar?studentStats(id,n,curKdSem()).dollars:0;const weak=weakSkills(id,n);const a=att.find(x=>x.name===n);const ns=esc(n).replace(/'/g,"\\'");
      const dob=dobOf(id,n);const bd=bdayDaysAway(dob);return `<tr><td><b>${esc(displayName(id,n))}</b>${programTagsHtml(id,n)}${bd===0?' 🎂':(dob&&bd!=null&&bd<=14?` <span class="muted small">🎂 ${esc(fmtBday(dob))}</span>`:'')}</td>
        <td>${st.attRate==null?'<span class="muted">—</span>':`<span class="badge ${st.attRate>=80?'b-present':st.attRate>=60?'b-late':'b-absent'}">${st.attRate}%</span>`} <span class="muted small">${st.p}P/${st.l}L/${st.a}A</span></td>
        <td>${st.hwRate==null?'<span class="muted">—</span>':`<span class="badge ${st.hwRate>=80?'b-present':st.hwRate>=60?'b-late':'b-absent'}">${st.hwRate}%</span>`}</td>
-       ${c.kidDollar?`<td>${(kd&&kd.expected>0)?`<span class="badge ${st.dollars<kd.target?'b-late':'b-present'}">$${st.dollars}</span>${st.dollars<kd.target?` <span class="muted small">/ $${kd.expected}</span>`:''}`:`$${st.dollars}`} <button class="btn ghost sm no-print" title="Edit Kid's Dollars" onclick="editDollarModal('${id}','${ns}')">✏️</button></td>`:''}
+       ${c.kidDollar?`<td>${(kd&&kd.expected>0)?`<span class="badge ${dsem<kd.target?'b-late':'b-present'}">$${dsem}</span>${dsem<kd.target?` <span class="muted small">/ $${kd.expected}</span>`:''}`:`$${dsem}`} <button class="btn ghost sm no-print" title="Edit Kid's Dollars" onclick="editDollarModal('${id}','${ns}')">✏️</button></td>`:''}
        <td>${weak.length?weak.map(w=>`<span class="chip">${esc(w)}</span>`).join(' '):'<span class="muted small">—</span>'}</td>
        <td>${(()=>{const stt=attnStatus(id,n);if(stt==='active')return `<span class="badge b-late">🔎 Attention</span> <span class="small muted">${esc(attnReasons(id,n).join('; '))}</span>`;if(stt==='resolved')return '<span class="badge b-na">✓ Resolved for now</span>';return '<span class="badge b-prof">✓ On track</span>';})()}</td>
        <td style="white-space:nowrap"><button class="btn ghost sm" onclick="openStudent('${id}','${ns}','report')">📄 Report</button> <button class="btn ghost sm" onclick="openStudent('${id}','${ns}','history')">📜 History</button> <button class="btn ghost sm" onclick="editStudentModal('${id}','${ns}')">✏️</button> <button class="btn ghost sm" onclick="archiveStudent('${id}','${ns}')">📦 Archive</button></td></tr>`;}).join('')}
@@ -1542,13 +1552,14 @@ function tabOverview(id){
  return `
   <div class="card"><h3>🚦 What needs your attention</h3>${flags}
    <button class="btn orange" style="margin-top:6px" onclick="setTab('report','${id}')">📝 Fill today's report</button></div>
+  ${c.kidDollar?`<div class="card" style="padding:12px 16px"><b>💵 Kid's Dollars — view:</b> <button class="btn ${curKdSem()===1?'':'ghost'} sm" onclick="setKdSem(1,'${id}')">1st semester</button> <button class="btn ${curKdSem()===2?'':'ghost'} sm" onclick="setKdSem(2,'${id}')">2nd semester</button> <span class="muted small">— switches the Kid's Dollars shown below. This is view-only; no history is changed.</span></div>`:''}
   <div class="card"><h3>📈 Class snapshot</h3>
    <div class="stat-grid">
     <div class="stat"><div class="n">${s.sessions}</div><div class="l">Reports logged</div></div>
     <div class="stat blue"><div class="n">${s.attRate==null?'—':s.attRate+'%'}</div><div class="l">Attendance rate</div></div>
     <div class="stat orange"><div class="n">${s.hwRate==null?'—':s.hwRate+'%'}</div><div class="l">Homework done</div></div>
     <div class="stat bad"><div class="n">${s.absent}</div><div class="l">Total absences</div></div>
-    ${c.kidDollar?`<div class="stat purple"><div class="n">$${s.dollars}</div><div class="l">Kid's Dollars given</div></div>`:''}
+    ${c.kidDollar?`<div class="stat purple"><div class="n">$${activeStudents(c).reduce((x,n)=>x+studentStats(id,n,curKdSem()).dollars,0)}</div><div class="l">Kid's Dollars given (${curKdSem()===2?'2nd':'1st'} sem)</div></div>`:''}
    </div></div>
   ${studentsTable}
   <div class="card"><h3>📅 Last reports</h3>
@@ -2960,7 +2971,7 @@ function progressReport(cid,name,opts){
      <div class="stat blue"><div class="n">${st.attRate==null?'—':st.attRate+'%'}</div><div class="l">Attendance</div></div>
      <div class="stat orange"><div class="n">${st.hwRate==null?'—':st.hwRate+'%'}</div><div class="l">Homework done</div></div>
      <div class="stat"><div class="n">${st.seen}</div><div class="l">Classes recorded</div></div>
-     ${c.kidDollar?`<div class="stat purple"><div class="n">$${st.dollars}</div><div class="l">Kid's Dollars earned</div></div>`:''}</div>
+     ${c.kidDollar?`<div class="stat purple"><div class="n">$${studentStats(cid,name,curKdSem()).dollars}</div><div class="l">Kid's Dollars earned (${curKdSem()===2?'2nd':'1st'} sem)</div></div>`:''}</div>
    <hr class="sep"><h3>🎯 Skills development</h3>
    ${reportSkillsHtml(cid,name,'coord')}
    ${c.track==='phonics'?`<hr class="sep">${phonicsProgressCard(cid,name)}`:c.track==='nursery'?'':`<hr class="sep"><h3>🧪 ${esc(testName(c))}s</h3>${tests.length?`<div class="tbl-wrap"><table><tr><th style="width:1%;white-space:nowrap">${esc(testName(c))}</th><th style="width:1%;white-space:nowrap">Level</th><th style="width:1%;white-space:nowrap">Score</th><th>Teacher note &amp; focus</th></tr>${tests.map(t=>`<tr><td style="white-space:nowrap">${esc(t.u)}</td><td style="white-space:nowrap">${esc(t.level||'Basic')}</td><td style="white-space:nowrap;font-weight:700">${t.score==null?'—':esc(t.score)+(testMaxFor(c)?'/'+testMaxFor(c):'')}</td><td class="small">${t.feedback?`<span class="muted">${esc(t.feedback)}</span><br>`:''}<b>${esc(coordTestFocus(t,c))}</b></td></tr>`).join('')}</table></div>`:'<p class="muted small">No tests recorded yet.</p>'}`}
@@ -3782,9 +3793,9 @@ function studentReport(cid,name){
      <div class="stat blue"><div class="n">${st.attRate==null?'—':st.attRate+'%'}</div><div class="l">Attendance</div></div>
      <div class="stat orange"><div class="n">${st.hwRate==null?'—':st.hwRate+'%'}</div><div class="l">Homework done</div></div>
      <div class="stat"><div class="n">${st.seen}</div><div class="l">Classes recorded</div></div>
-     ${c.kidDollar?`<div class="stat purple"><div class="n">$${st.dollars}</div><div class="l">Kid's Dollars</div></div>`:''}
+     ${c.kidDollar?`<div class="stat purple"><div class="n">$${studentStats(cid,name,curKdSem()).dollars}</div><div class="l">Kid's Dollars (${curKdSem()===2?'2nd':'1st'} sem)</div></div>`:''}
    </div></div>
-  ${(c.kidDollar&&STATE.dollarAdjNote&&STATE.dollarAdjNote[cid+'::'+name])?`<div class="flag" style="background:#F3E9FB;border-color:#CBA6E0"><span class="fi">💵</span><div><b>Kid's Dollars manually adjusted.</b> Reason: ${esc(STATE.dollarAdjNote[cid+'::'+name].note||'')} <span class="muted small">(${esc((STATE.dollarAdjNote[cid+'::'+name].ts||'').slice(0,10))}${STATE.dollarAdjNote[cid+'::'+name].by?(' · '+esc(STATE.dollarAdjNote[cid+'::'+name].by)):''})</span></div></div>`:''}
+  ${(function(){var _n=STATE.dollarAdjNote&&STATE.dollarAdjNote[cid+'::'+name+(curKdSem()===2?'::s2':'')];return (c.kidDollar&&_n)?`<div class="flag" style="background:#F3E9FB;border-color:#CBA6E0"><span class="fi">💵</span><div><b>Kid's Dollars manually adjusted (${curKdSem()===2?'2nd':'1st'} sem).</b> Reason: ${esc(_n.note||'')} <span class="muted small">(${esc((_n.ts||'').slice(0,10))}${_n.by?(' · '+esc(_n.by)):''})</span></div></div>`:'';})()}
   ${c.special==='cambridge'?cambBandCard(name):''}
   <div class="card"><h3>🧑‍🔬 Pedagogical summary</h3><div class="narr"><ul style="margin:0 0 0 18px">${narrativeBullets(cid,name).map(x=>`<li style="margin-bottom:5px">${x}</li>`).join('')}</ul></div></div>
   <div class="card"><h3>🎯 Skills & competencies — focus & strengths</h3>
