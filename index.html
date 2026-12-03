@@ -460,7 +460,7 @@ const SEED_SKILLS={};
 const CLASS_BASE=JSON.parse(JSON.stringify(CLASSES));
 let STATE=load();
 try{applyClassMeta();}catch(e){}
-function blank(){return {sessions:{},skills:{},tests:{},notes:{},messages:{},actions:{},dollarAdj:{},dollarAdj2:{},dollarAdjNote:{},classMeta:{},customClasses:[],teacherTasks:[],taskLog:[],trials:{},projects:{},unitsAdd:{},parentDevNote:{},aiReport:{},attnResolved:{},tombstones:{}};}
+function blank(){return {sessions:{},skills:{},tests:{},notes:{},messages:{},actions:{},dollarAdj:{},dollarAdj2:{},dollarAdjNote:{},classMeta:{},customClasses:[],teacherTasks:[],taskLog:[],trials:{},projects:{},unitsAdd:{},parentDevNote:{},aiReport:{},attnResolved:{},tombstones:{},showTests:{},cambOne:{}};}
 function load(){
  let s=null;
  try{const r=localStorage.getItem(LS_KEY);if(r)s=JSON.parse(r);}catch(e){}
@@ -530,7 +530,7 @@ function applyTombstones(m){var T=m&&m.tombstones;if(!T)return m;var any=false,k
 function mergeStatesForSave(base,loc){var m={},k;for(k in base)m[k]=base[k];for(k in loc)if(!(k in m))m[k]=loc[k];
  m.sessions=_mSessions(base.sessions||{},loc.sessions||{});m.addedStudents=_mAdded(base.addedStudents||{},loc.addedStudents||{});
  m.customClasses=_mById(base.customClasses||[],loc.customClasses||[]);m.teacherTasks=_mById(base.teacherTasks||[],loc.teacherTasks||[]);m.taskLog=_mById(base.taskLog||[],loc.taskLog||[]);m.patches=_mUniq(base.patches||[],loc.patches||[]);
- ['skills','tests','notes','messages','actions','dollarAdj','dollarAdj2','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','aiReport','attnResolved'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
+ ['skills','tests','notes','messages','actions','dollarAdj','dollarAdj2','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','aiReport','attnResolved','showTests','cambOne'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
  /* Projects & book Units: union-by-id, richer version wins (so coordination publishes reach everyone). */
  m.projects=_mPub(base.projects||{},loc.projects||{});m.unitsAdd=_mPub(base.unitsAdd||{},loc.unitsAdd||{});
  m.tombstones=_mObj(base.tombstones||{},loc.tombstones||{});
@@ -3081,12 +3081,19 @@ function semesterPicker(){const y=+todayISO().slice(0,4);const cur=SEM_OVERRIDE|
 const AI_FN_URL=SB_URL+"/functions/v1/gerar-relatorio";
 let AI_BUSY=false;
 const AI_INSTRUCTIONS={
- overall:"Write 2 to 3 short, warm sentences on how the child is doing overall this period. One short paragraph, no bullet points, no preamble.",
- skills:"Write 2 to 4 SHORT bullet points on the child's skill development, in plain parent-friendly language (no jargon). Start each line with '- '. Keep each bullet under about 14 words. No paragraph, no intro line.",
- highlights:"Write 2 to 4 SHORT bullet points highlighting concrete lovely moments the teacher actually wrote in the observations (use the real detail). Start each line with '- '. Keep each bullet short. No paragraph, no intro line.",
- devNote:"Write 2 to 4 short sentences as a warm closing note on the child's development, framed through neuroscience. It MUST be clearly DIFFERENT from and must NOT repeat the skills or highlights already shown — add a fresh, complementary insight (the child's personality, how their brain is learning, gentle encouragement, or a simple home tip). One short paragraph, no bullet points."
+ overall:"Write 2 to 3 short, warm sentences on how THIS specific child is doing overall this period, based only on their own real observations. One short paragraph, no bullet points, no preamble.",
+ skills:"Write 2 to 4 short points on THIS child's skill development, in plain parent-friendly language (no jargon). Put each point on its OWN line. Do NOT begin lines with a dash or any bullet symbol. Keep each point under about 14 words. No intro line.",
+ highlights:"Write 2 to 4 short points highlighting concrete lovely moments the teacher actually wrote for THIS child (use the real detail). Put each point on its OWN line. Do NOT begin lines with a dash or any bullet symbol. No intro line.",
+ devNote:"Write 2 to 4 short sentences as a warm closing note on THIS child's development, framed through neuroscience. It MUST be clearly DIFFERENT from and must NOT repeat the skills or highlights already shown; add a fresh complementary insight (the child's personality, how their brain is learning, gentle encouragement, or a simple home tip). One short paragraph, no bullet points."
 };
-function aiRenderList(text){const items=String(text||'').split(/\n+/).map(function(l){return l.replace(/^\s*[-*•]\s*/,'').trim();}).filter(Boolean);if(items.length<2)return '';return `<ul style="margin:0 0 0 18px">${items.map(function(x){return `<li style="margin-bottom:4px">${esc(x)}</li>`;}).join('')}</ul>`;}
+/* End-of-year report content rules (Fase 1): strictly per-child, no dashes, level-aware framing. */
+const AI_GLOBAL_RULE=" Base this STRICTLY and ONLY on THIS child's own observations and history; never write anything generic or reusable. If this child has a sibling at the school, this text MUST read clearly differently from the sibling's. Do NOT use any dash as punctuation (no long dash, no short dash, no hyphen between spaces); use commas or full stops instead.";
+function reportRules(c){var lv=c&&c.level,tk=c&&c.track;
+ if(lv==='Nursery'||lv==='Toddlers'||tk==='nursery')return " IMPORTANT: at this age the child does NOT do reading or formal writing, so never mention reading, writing as literacy, or letters. Frame early writing as fine motor coordination built through hands-on activities (pincer and tweezer work, painting, gluing, tracing).";
+ if(lv==='Kinder'||lv==='KinderPlus')return " Emphasise the importance of homework, and that the child is learning to read through SOUNDS (phonics): this early literacy begins at this stage and continues into the next school year.";
+ return "";}
+function stripDashes(t){return String(t||'').replace(/\s[—–]\s/g,', ').replace(/\s-\s/g,', ').replace(/[—–]/g,', ').replace(/,\s*,/g,', ').replace(/\s+([,.])/g,'$1').trim();}
+function aiRenderList(text){const items=String(text||'').split(/\n+/).map(function(l){return stripDashes(l.replace(/^\s*[-*•]\s*/,'').trim());}).filter(Boolean);if(items.length<2)return '';return `<ul style="margin:0 0 0 18px">${items.map(function(x){return `<li style="margin-bottom:4px">${esc(x)}</li>`;}).join('')}</ul>`;}
 function aiKey(cid,name,section,sem){return cid+'::'+name+'::'+section+'::'+sem;}
 function aiGet(cid,name,section,sem){STATE.aiReport=STATE.aiReport||{};const v=STATE.aiReport[aiKey(cid,name,section,sem)];return (v&&String(v).trim())?String(v):'';}
 function semDateRange(sem){const p=String(sem).split('-');const y=+p[1]||(new Date().getFullYear());return p[0]==='1'?{from:y+'-01-01',to:y+'-07-07'}:{from:y+'-07-28',to:y+'-12-31'};}
@@ -3094,9 +3101,9 @@ function obsForSemester(cid,name,sem){const R=semDateRange(sem);const out=[];try
 function aiSkillsPayload(cid,name){const skl=STATE.skills[cid]||{};const ss={};Object.values(skl).forEach(function(per){const r=per[name];if(r)Object.entries(r).forEach(function(e){const k=e[0],v=e[1];if(v&&v!=='Not assessed'&&v!=='Not yet'){if(v==='Proficient'||v==='Confident'||ss[k]===undefined)ss[k]=v;}});});return Object.keys(ss).map(function(k){return {name:k,rating:ss[k]};});}
 async function aiGenerate(cid,name,section){const c=getClass(cid);if(!c)return;const sem=semesterCur();const st=studentStats(cid,name);
  let avoid='';if(section==='devNote'){avoid=['skills','highlights'].map(function(s){return aiGet(cid,name,s,sem);}).filter(Boolean).join('\n');}
- const payload={firstName:parentFirst(cid,name),level:c.level,semesterLabel:semesterLabel(),attendancePct:st.attRate,classesRecorded:st.seen,skills:aiSkillsPayload(cid,name),observations:obsForSemester(cid,name,sem),section:section,instruction:(AI_INSTRUCTIONS[section]||''),avoid:avoid};
+ const payload={firstName:parentFirst(cid,name),level:c.level,semesterLabel:semesterLabel(),attendancePct:st.attRate,classesRecorded:reportStats(cid,name).seen,skills:aiSkillsPayload(cid,name),observations:obsForSemester(cid,name,sem),section:section,instruction:((AI_INSTRUCTIONS[section]||'')+AI_GLOBAL_RULE+reportRules(c)),avoid:avoid};
  const res=await fetch(AI_FN_URL,{method:'POST',headers:{'content-type':'application/json','Authorization':'Bearer '+SB_KEY},body:JSON.stringify(payload)});
- const j=await res.json();if(j&&j.text){STATE.aiReport=STATE.aiReport||{};STATE.aiReport[aiKey(cid,name,section,sem)]=j.text;save();return j.text;}
+ const j=await res.json();if(j&&j.text){const clean=stripDashes(j.text);STATE.aiReport=STATE.aiReport||{};STATE.aiReport[aiKey(cid,name,section,sem)]=clean;save();return clean;}
  throw new Error((j&&j.error)?(typeof j.error==='string'?j.error:JSON.stringify(j.error)):'no text');}
 async function aiGenSection(cid,name,section){if(AI_BUSY){toast('⏳ Please wait…');return;}AI_BUSY=true;toast('✨ Writing with AI…');try{await aiGenerate(cid,name,section);toast('✅ Generated');}catch(e){toast('❌ '+((e&&e.message)||e));}AI_BUSY=false;try{renderCoord();}catch(e){}}
 async function aiGenAll(cid,name){if(AI_BUSY){toast('⏳ Please wait…');return;}AI_BUSY=true;const secs=['overall','skills','highlights','devNote'];let ok=0;for(const s of secs){toast('✨ Writing '+s+'…');try{await aiGenerate(cid,name,s);ok++;}catch(e){toast('❌ '+s+': '+((e&&e.message)||e));}}AI_BUSY=false;toast('✅ '+ok+'/4 sections generated');try{renderCoord();}catch(e){}}
@@ -3137,7 +3144,7 @@ function parentOverall(cid,name){const f=parentFirst(cid,name);const seed=seedOf
 function parentOverviewBullets(cid,name){const st=studentStats(cid,name);const prof=strongSkills(cid,name);const B=[];
  if(st.attRate!=null)B.push(`<b>Attendance:</b> ${st.attRate}%. ${st.attRate>=90?'A consistent presence in class.':st.attRate>=75?'A good presence in class.':'More regular attendance would support steady progress.'}`);
  if(prof.length)B.push(`<b>Confident in:</b> ${prof.map(esc).join(', ')}.`);
- B.push(`<b>Overall:</b> ${(function(){const ai=aiGet(cid,name,'overall',semesterCur());return ai?esc(ai):parentOverall(cid,name);})()}`);
+ B.push(`<b>Overall:</b> ${(function(){const ai=aiGet(cid,name,'overall',semesterCur());return ai?esc(stripDashes(ai)):parentOverall(cid,name);})()}`);
  return B;}
 /* Parent-facing note for a single unit test. Acts as a bilingual-development specialist: interprets the
    score band + the theme of the teacher's note (never echoing the raw note) into gentle, trustworthy words. */
@@ -3259,7 +3266,7 @@ function parentHighlightsRich(cid,name){
  if(!B.length)B.push(pickN([`%F% brings a positive, curious attitude that supports steady progress in English.`,`%F% engages warmly with English and is building a genuine connection with the language.`],seed));
  return `<ul style="margin:0 0 0 18px">${B.slice(0,5).map(x=>`<li>${esc(x.replace(/%F%/g,f))}</li>`).join('')}</ul>`;
 }
-function parentHighlights(cid,name){const _ai=aiGet(cid,name,'highlights',semesterCur());if(_ai){const _L=aiRenderList(_ai);return _L||`<div class="narr">${esc(_ai)}</div>`;}const c=getClass(cid);if(c&&['K2','K3','K4','K5','K6','TeensB1','TeensB2'].indexOf(c.level)>=0)return parentHighlightsRich(cid,name);const f=parentFirst(cid,name);const st=studentStats(cid,name);const prof=strongSkills(cid,name);
+function parentHighlights(cid,name){const _ai=aiGet(cid,name,'highlights',semesterCur());if(_ai){const _L=aiRenderList(_ai);return _L||`<div class="narr">${esc(stripDashes(_ai))}</div>`;}const c=getClass(cid);if(c&&['K2','K3','K4','K5','K6','TeensB1','TeensB2'].indexOf(c.level)>=0)return parentHighlightsRich(cid,name);const f=parentFirst(cid,name);const st=studentStats(cid,name);const prof=strongSkills(cid,name);
  let obs='';try{sessionsOf(cid).forEach(s=>{const r=(s.rows||{})[name];if(r&&r.obs)obs+=' '+r.obs;});}catch(e){}const blob=obs.toLowerCase();const B=[];
  if(prof.length)B.push(`${f} communicates in English with real confidence in ${prof.slice(0,3).join(', ')}.`);
  if(/engag|participat|enthusias|loved|enjoy|active|volunteer/.test(blob))B.push(`${f} takes part actively and with genuine enthusiasm, contributing naturally in English.`);
@@ -3282,7 +3289,7 @@ function parentExtraActivities(cid,name){const f=parentFirst(cid,name);const see
   blocks+=`<div class="comp" style="border-color:var(--purple)"><h5>🎓 Cambridge Preparation (${esc(cb.level)})</h5><p class="small">${open} ${extra}</p></div>`;}
  const fl=parentInFluent(cid,name);
  if(fl){const rate=fl.total>0?fl.present/fl.total:0;const freq=(fl.total>=4&&rate>=0.7)?pickN(['attending assiduously','with excellent, regular attendance','joining faithfully each week'],(seed>>7)):(fl.present>0?pickN(['taking part regularly','joining in steadily','participating willingly'],(seed>>7)):pickN(['beginning to take part','just starting to join in'],(seed>>7)));const rc=fluentRecency(cid,name);let rec='';if(rc.weeks!=null){if(rc.weeks>=4)rec=` Lately we have been missing ${f} at the Monday club (last joined about ${rc.weeks} weeks ago), and we would love to welcome ${f} back, as this regular speaking practice makes a real difference.`;else if(rc.weeks<=1)rec=` ${f} has been joining consistently in recent weeks, which is wonderful for building oral confidence.`;}else if(fl.present===0)rec=` We would love to see ${f} start joining these Monday sessions, as speaking regularly really helps fluency grow.`;const body=pickN([`${f} also joins our Monday Fluent Steps conversation club, ${freq}, a relaxed extra space to speak English freely. This nurtures oral confidence, spontaneity and a genuine love of communicating in English.`,`${f} takes part in our Monday Fluent Steps conversation club, ${freq}, where the focus is simply speaking English in a relaxed setting, building oral confidence, fluency and real enjoyment of the language.`,`Beyond the regular classes, ${f} joins the Monday Fluent Steps conversation club, ${freq}, an easy, low-pressure space to talk in English and grow in spontaneity and confidence.`],(seed>>9));blocks+=`<div class="comp" style="border-color:#2C6FB0"><h5>🗣️ Fluent Steps (conversation club)</h5><p class="small">${body}${rec}</p></div>`;}
- if(!blocks)return '';
+ var _c1=cambOneText(cid,name);if(_c1)blocks+='<div class="comp" style="border-color:#C62828"><h5>💻 Cambridge One (digital practice at home)</h5><p class="small">'+esc(_c1)+'</p></div>';if(!blocks)return '';
  return `<hr class="sep"><h3>✨ Extra activities</h3>${blocks}`;}
 function parentNeuroComment(cid,name){const c=getClass(cid);const f=parentFirst(cid,name);const prof=strongSkills(cid,name);const dev=weakSkills(cid,name);const young=["Nursery","Kinder","KinderPlus","K1"].includes(c.level);
  let s=`At Kids Garden, ${f} learns English the way the brain learns best, through meaningful, playful and repeated experiences rather than memorisation. `;
@@ -3399,8 +3406,21 @@ function parentDevNoteAuto(cid,name){
  s+=pickN([`Overall, ${f} is developing well, and we are glad to work alongside your family. `,`In all, ${f} is progressing steadily, and it is good to share this with you. `,`In short, ${f} keeps growing with confidence, and we are glad to be part of it with your family. `,`Above all, ${f} is growing in a healthy, steady way, and we value being part of it. `],seed>>13);
  return s.trim();
 }
+/* Cambridge One (digital practice at home) — editable per-child block in the parent report (Fase 3).
+   Pre-filled from the Cambridge One report; coordination can edit. Stored in STATE.cambOne; no history touched. */
+function cambOneKey(cid,name){return cid+'::'+name;}
+function cambOneText(cid,name){STATE.cambOne=STATE.cambOne||{};var v=STATE.cambOne[cambOneKey(cid,name)];return (v&&String(v).trim())?stripDashes(String(v)):'';}
+function saveCambOne(cid,name){var el=$("#c1_text");if(!el)return;var t=el.value.trim();STATE.cambOne=STATE.cambOne||{};if(t)STATE.cambOne[cambOneKey(cid,name)]=t;else delete STATE.cambOne[cambOneKey(cid,name)];save();toast('✅ Cambridge One note saved');renderCoord();}
+function resetCambOne(cid,name){STATE.cambOne=STATE.cambOne||{};delete STATE.cambOne[cambOneKey(cid,name)];save();toast('↺ Cambridge One note cleared');renderCoord();}
+function cambOneEditPanel(cid,name){var f=parentFirst(cid,name);var ns=esc(name).replace(/'/g,"\\'");var cur=cambOneText(cid,name);
+ return `<div class="no-print card" style="margin-top:14px;border-color:#C62828">
+  <h3>💻 Cambridge One — the parents will read this</h3>
+  <p class="hint">Digital practice at home for ${esc(f)}. Praise who practises; gently encourage who has not started. Edit and Save. Leave empty to hide this block from the report.</p>
+  <textarea class="inp" id="c1_text" rows="4" style="width:100%;min-height:90px">${esc(cur)}</textarea>
+  <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="saveCambOne('${cid}','${ns}')">💾 Save</button> <button class="btn ghost" onclick="resetCambOne('${cid}','${ns}')">↺ Clear</button> <span class="muted small">${cur?'A Cambridge One block will appear in the report.':'Empty = no Cambridge One block in the report.'}</span></div>
+ </div>`;}
 function parentDevNoteKey(cid,name){return cid+'::'+name;}
-function parentDevNoteText(cid,name){STATE.parentDevNote=STATE.parentDevNote||{};const ov=STATE.parentDevNote[parentDevNoteKey(cid,name)];if(ov&&String(ov).trim())return String(ov);const ai=aiGet(cid,name,'devNote',semesterCur());if(ai)return ai;return parentDevNoteAuto(cid,name);}
+function parentDevNoteText(cid,name){STATE.parentDevNote=STATE.parentDevNote||{};const ov=STATE.parentDevNote[parentDevNoteKey(cid,name)];if(ov&&String(ov).trim())return String(ov);const ai=aiGet(cid,name,'devNote',semesterCur());if(ai)return stripDashes(ai);return parentDevNoteAuto(cid,name);}
 function saveParentDevNote(cid,name){const el=$("#pdn_text");if(!el)return;const t=el.value.trim();STATE.parentDevNote=STATE.parentDevNote||{};if(t)STATE.parentDevNote[parentDevNoteKey(cid,name)]=t;else delete STATE.parentDevNote[parentDevNoteKey(cid,name)];save();toast('✅ Development note saved');renderCoord();}
 function resetParentDevNote(cid,name){STATE.parentDevNote=STATE.parentDevNote||{};delete STATE.parentDevNote[parentDevNoteKey(cid,name)];save();toast('↺ Reset to the automatic note');renderCoord();}
 function parentDevEditPanel(cid,name){const f=parentFirst(cid,name);STATE.parentDevNote=STATE.parentDevNote||{};const ov=STATE.parentDevNote[parentDevNoteKey(cid,name)]&&String(STATE.parentDevNote[parentDevNoteKey(cid,name)]).trim();const ns=esc(name).replace(/'/g,"\\'");
@@ -3540,7 +3560,7 @@ const NURSERY_PARENT_LABELS={
 };
 /* Single source of truth for the report's Skills development block (parent vs coordination tone). */
 function reportSkillsHtml(cid,name,mode){
- if(mode==='parent'){const _ai=aiGet(cid,name,'skills',semesterCur());if(_ai){const _L=aiRenderList(_ai);return _L||`<div class="narr">${esc(_ai)}</div>`;}}
+ if(mode==='parent'){const _ai=aiGet(cid,name,'skills',semesterCur());if(_ai){const _L=aiRenderList(_ai);return _L||`<div class="narr">${esc(stripDashes(_ai))}</div>`;}}
  const c=getClass(cid);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  if(c.track==='nursery'){const snap=((STATE.skills[cid]||{})[0]||{})[name]||{};const chips=set.map(function(s){const v=snap[s]||'Not yet';const e=v==='Confident'?'🌸':v==='Emerging'?'🌿':'🌱';const lbl=(mode==='parent'&&NURSERY_PARENT_LABELS[s])?NURSERY_PARENT_LABELS[s]:s;return `<span class="chip">${e} ${esc(lbl)}</span>`;}).join(' ');const narr=mode==='coord'?coordNurserySkills(cid,name):parentSkillsNarrative(cid,name);return `<div style="margin-bottom:6px">${chips}</div><div class="narr">${esc(narr)}</div>`;}
  if(['Kinder','KinderPlus'].indexOf(c.level)>=0){
@@ -3554,25 +3574,46 @@ function reportSkillsHtml(cid,name,mode){
 }
 /* sel: optional {sectionKey:bool}. Absent/undefined => every section included (default, unchanged behaviour).
    The school header and the closing care note are ALWAYS included; only the body sections are toggleable. */
+/* Report stats for the SELECTED semester (item 5). Unit Test visibility toggle for parents (item 6:
+   hidden by default; each class can turn it on). No history is ever changed. */
+function reportStats(cid,name){var R=semDateRange(semesterCur());var P=0,A=0,L=0,seen=0;
+ try{sessionsOf(cid).forEach(function(s){var d=s.date||'';if(d<R.from||d>R.to)return;var r=(s.rows||{})[name];if(!r)return;seen++;if(r.att==='Present')P++;else if(r.att==='Absent')A++;else if(r.att==='Late')L++;});}catch(e){}
+ var den=P+A+L;return {seen:seen,attRate:den?Math.round(P/den*100):null};}
+function testsShownFor(cid){return !!(STATE.showTests&&STATE.showTests[cid]);}
+function toggleTests(cid){STATE.showTests=STATE.showTests||{};STATE.showTests[cid]=!STATE.showTests[cid];save();toast(STATE.showTests[cid]?'Unit Tests agora aparecem aos pais nesta turma':'Unit Tests ocultos dos pais nesta turma');try{renderCoord();}catch(e){}}
 function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
- const c=getClass(cid);const L=LEVELS[c.level]||{};const st=studentStats(cid,name);const set=SKILLSETS[c.level]||SKILLSETS.K1;
+ const c=getClass(cid);const L=LEVELS[c.level]||{};const st=studentStats(cid,name);const rst=reportStats(cid,name);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  const skl=STATE.skills[cid]||{};const skillSummary={};
  Object.values(skl).forEach(per=>{const r=per[name];if(r)Object.entries(r).forEach(([s,v])=>{if(v&&v!=='Not assessed'){if(v==='Proficient'||skillSummary[s]!=='Proficient')skillSummary[s]=v;}});});
  const tests=[];const t=STATE.tests[cid]||{};Object.entries(t).forEach(([u,rows])=>{const r=rows.find(x=>x.student===name);if(r)tests.push({u,...r});});
  const f=parentFirst(cid,name);
  let S='';
  if(inc('howDoing'))S+=`<hr class="sep"><h3>🌟 How ${f} is doing</h3><div class="narr"><ul style="margin:0 0 0 18px">${parentOverviewBullets(cid,name).map(x=>`<li style="margin-bottom:5px">${x}</li>`).join('')}</ul></div>${parentCefrNote(cid,name)}`;
- if(inc('attendance'))S+=`<hr class="sep"><h3>📊 Attendance & engagement</h3><div class="stat-grid" style="margin-bottom:8px"><div class="stat blue"><div class="n">${st.attRate==null?'—':st.attRate+'%'}</div><div class="l">Attendance</div></div><div class="stat"><div class="n">${st.seen}</div><div class="l">Classes recorded</div></div></div>`;
+ if(inc('attendance'))S+=`<hr class="sep"><h3>📊 Attendance & engagement</h3><div class="stat-grid" style="margin-bottom:8px"><div class="stat blue"><div class="n">${rst.attRate==null?'—':rst.attRate+'%'}</div><div class="l">Attendance</div></div><div class="stat"><div class="n">${rst.seen}</div><div class="l">Classes recorded (this semester)</div></div></div>`;
  if(inc('skills'))S+=`<hr class="sep"><h3>🎯 Skills development</h3>${reportSkillsHtml(cid,name,'parent')}${c.level==='TeensB2'?parentB2SkillsComment(cid,name):''}${c.track==='phonics'?`<hr class="sep"><h3>🔡 Jolly Phonics</h3><div class="narr">${esc(parentPhonics(cid,name))}</div>`:''}`;
- if(inc('tests')&&hasTests(c))S+=parentTestsSection(cid,name,tests);
+ if(inc('tests')&&hasTests(c)&&testsShownFor(cid))S+=parentTestsSection(cid,name,tests);
  if(inc('highlights'))S+=`<hr class="sep"><h3>⭐ Highlights</h3>${parentHighlights(cid,name)}`;
  if(inc('extra'))S+=parentExtraActivities(cid,name);
  if(inc('devNote'))S+=`<hr class="sep"><h3>🧠 A note on ${f}'s development</h3><div class="narr">${esc(parentDevNoteText(cid,name))}</div>`;
- return `<div class="card rpt-card">${parentHeader()}<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div></div><div class="muted small">${semesterLabel()} · reflects all logged classes</div>${S}<hr class="sep"><p class="center muted small">${['TeensB1','TeensB2'].indexOf(c.level)>=0?'🌟 At Kids Garden, we believe in every student and their journey with English. Thank you for continuing to grow with us.':'🌱 At Kids Garden we truly care about every child. Thank you for growing with us.'}</p></div>`;}
+ return `<div class="card rpt-card">${parentHeader()}<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div></div><div class="muted small">${semesterLabel()} · reflects this semester's classes</div>${S}<hr class="sep"><p class="center muted small">${['TeensB1','TeensB2'].indexOf(c.level)>=0?'🌟 At Kids Garden, we believe in every student and their journey with English. Thank you for continuing to grow with us.':'🌱 At Kids Garden we truly care about every child. Thank you for growing with us.'}</p></div>`;}
+function downloadBothSemesters(cid){const c=getClass(cid);if(!c)return;const studs=activeStudents(c);if(!studs.length){toast('No active students in this class');return;}
+ const prev=SEM_OVERRIDE;const y=(semesterAuto().split('-')[1]||String(new Date().getFullYear()));
+ toast('⬇️ Preparing '+studs.length+' files (1º + 2º semestre)…');
+ studs.forEach(function(n,i){setTimeout(function(){
+   try{
+     const parts=[];
+     [['1-'+y],['2-'+y]].forEach(function(sm){SEM_OVERRIDE=sm[0];if(reportStats(cid,n).seen>0)parts.push(parentBlock(cid,n));});
+     SEM_OVERRIDE=prev;
+     if(!parts.length)return;
+     const doc=reportDocString('Progress Report — '+displayName(cid,n),parts.join(''));
+     const safe=(displayName(cid,n)||n).replace(/[^A-Za-z0-9À-ÿ \-]/g,'').replace(/\s+/g,' ').trim()||'student';
+     downloadHtmlFile('Progress Report - '+safe+' (1o e 2o semestre).html',doc);
+   }catch(e){SEM_OVERRIDE=prev;}
+ },i*350);});}
 function parentBlock(cid,n){const c=getClass(cid);return `<table class="rpt-block"><thead><tr><td><div class="rpt-runhead">Progress Report · ${esc(displayName(cid,n))} · ${esc(c.teacher)}</div></td></tr></thead><tbody><tr><td>${parentReportCard(cid,n)}</td></tr></tbody></table>`;}
 function parentReportFull(){const cid=RPT.cid,name=RPT.name;const c=getClass(cid);if(!c)return '';
- if(name==='__ALL__'){const studs=activeStudents(c);return `<div class="no-print" style="margin-bottom:14px"><button class="back" onclick="RPT={};setCoordTab('reports')">← Back</button> <button class="btn navy" onclick="printParentAll('${cid}')" style="margin-left:8px">🖨 Print all / Save PDF</button> <button class="btn" style="background:#1B7A3A;border-color:#1B7A3A;margin-left:6px" onclick="downloadEachReport('${cid}','parent')">⬇️ Download each (individual files)</button>${canPickSections(c)?` <button class="btn" style="background:#6A1B9A;border-color:#6A1B9A;margin-left:6px" onclick="parentPickModal('${cid}','__ALL__')">🧩 Choose sections & download</button>`:''} <span class="muted small" style="margin-left:8px">Parent reports — ${studs.length} student${studs.length===1?'':'s'} · one clean A4 page each</span>${semesterPicker()}</div>${studs.length?studs.map(n=>parentBlock(cid,n)).join(''):'<div class="card"><p class="muted">No active students.</p></div>'}`;}
- return `<div class="no-print" style="margin-bottom:14px"><button class="back" onclick="RPT={};setCoordTab('reports')">← Back</button> <button class="btn navy" onclick="printParent('${cid}','${esc(name).replace(/'/g,"\\'")}')" style="margin-left:8px">🖨 Print / Save PDF</button>${canPickSections(c)?` <button class="btn" style="background:#6A1B9A;border-color:#6A1B9A;margin-left:6px" onclick="parentPickModal('${cid}','${esc(name).replace(/'/g,"\\'")}')">🧩 Choose sections & send</button>`:''} <span class="muted small" style="margin-left:8px">Parent report</span>${semesterPicker()}</div>${parentBlock(cid,name)}${aiPanel(cid,name)}${parentDevEditPanel(cid,name)}`;}
+ if(name==='__ALL__'){const studs=activeStudents(c);return `<div class="no-print" style="margin-bottom:14px"><button class="back" onclick="RPT={};setCoordTab('reports')">← Back</button> <button class="btn navy" onclick="printParentAll('${cid}')" style="margin-left:8px">🖨 Print all / Save PDF</button> <button class="btn" style="background:#1B7A3A;border-color:#1B7A3A;margin-left:6px" onclick="downloadEachReport('${cid}','parent')">⬇️ Download each (individual files)</button> <button class="btn" style="background:#1565C0;border-color:#1565C0;margin-left:6px" onclick="downloadBothSemesters('${cid}')">⬇️ Baixar 1º + 2º (um arquivo por criança)</button>${canPickSections(c)?` <button class="btn" style="background:#6A1B9A;border-color:#6A1B9A;margin-left:6px" onclick="parentPickModal('${cid}','__ALL__')">🧩 Choose sections & download</button>`:''}${hasTests(c)?` <button class="btn ghost sm" onclick="toggleTests('${cid}')">${testsShownFor(cid)?'🧪 Unit Tests: visíveis aos pais':'🙈 Unit Tests: ocultos dos pais'}</button>`:''} <span class="muted small" style="margin-left:8px">Parent reports — ${studs.length} student${studs.length===1?'':'s'} · one clean A4 page each</span>${semesterPicker()}</div>${studs.length?studs.map(n=>parentBlock(cid,n)).join(''):'<div class="card"><p class="muted">No active students.</p></div>'}`;}
+ return `<div class="no-print" style="margin-bottom:14px"><button class="back" onclick="RPT={};setCoordTab('reports')">← Back</button> <button class="btn navy" onclick="printParent('${cid}','${esc(name).replace(/'/g,"\\'")}')" style="margin-left:8px">🖨 Print / Save PDF</button>${canPickSections(c)?` <button class="btn" style="background:#6A1B9A;border-color:#6A1B9A;margin-left:6px" onclick="parentPickModal('${cid}','${esc(name).replace(/'/g,"\\'")}')">🧩 Choose sections & send</button>`:''}${hasTests(c)?` <button class="btn ghost sm" onclick="toggleTests('${cid}')">${testsShownFor(cid)?'🧪 Unit Tests: visíveis aos pais':'🙈 Unit Tests: ocultos dos pais'}</button>`:''} <span class="muted small" style="margin-left:8px">Parent report</span>${semesterPicker()}</div>${parentBlock(cid,name)}${aiPanel(cid,name)}${parentDevEditPanel(cid,name)}${cambOneEditPanel(cid,name)}`;}
 function printParent(cid,name){openReportPrint('Progress Report — '+displayName(cid,name),parentBlock(cid,name));}
 function printParentAll(cid){const c=getClass(cid);openReportPrint('Progress Reports — '+(c?c.name:''),activeStudents(c).map(n=>parentBlock(cid,n)).join(''));}
 /* Coordination picks which sections of the parent report to send. Purely a rendering/download choice — no history touched. */
