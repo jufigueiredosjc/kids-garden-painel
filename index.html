@@ -3606,12 +3606,14 @@ const HW_SENT={"Kinder":{2:16},"KinderPlus":{2:16},"K2":{1:14,2:14},"K3":{1:14,2
 function hwDoneSem(cid,name){var R=semDateRange(semesterCur());var d=0;sessionsOf(cid).forEach(function(x){var dt=x.date||'';if(dt<R.from||dt>R.to)return;var r=(x.rows||{})[name];if(r&&r.hw==='Done')d++;});return d;}
 function hwMarkedSem(cid,name){var R=semDateRange(semesterCur());var m=0;sessionsOf(cid).forEach(function(x){var dt=x.date||'';if(dt<R.from||dt>R.to)return;var r=(x.rows||{})[name];if(r&&(r.hw==='Done'||r.hw==="Didn't do"))m++;});return m;}
 function progBar(label,done,total){var pct=total>0?Math.min(100,Math.round(done/total*100)):null;var txt=(total>0)?(done+' / '+total+' ('+pct+'%)'):(done+' '+(done===1?'class':'classes'));var col=(pct==null)?'#2C6FB0':(pct>=80?'#1B7A3A':(pct>=50?'#B8860B':'#C62828'));return '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px"><span>'+label+'</span><span style="font-weight:700">'+txt+'</span></div><div style="height:10px;background:#eef1f4;border-radius:6px;overflow:hidden"><div style="height:100%;width:'+(pct==null?100:pct)+'%;background:'+col+'"></div></div></div>';}
+function fluentTotalSem(){var R=semDateRange(semesterCur());var dt={};((STATE.sessions||{}).fluent_steps||[]).forEach(function(x){var d=x.date||'';if(d>=R.from&&d<=R.to)dt[d]=1;});return Object.keys(dt).length;}
+function progBarNote(label,note){return '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px"><span>'+label+'</span><span style="font-weight:700;color:#C62828">'+note+'</span></div><div style="height:10px;background:#eef1f4;border-radius:6px;overflow:hidden"><div style="height:100%;width:0%"></div></div></div>';}
 function progressAtGlance(cid,name){var c=getClass(cid);if(!c)return '';var lv=c.level;var sem=(String(semesterCur()).charAt(0)==='2')?2:1;var bars='';
  var sent=(HW_SENT[lv]||{})[sem]||0;var done=hwDoneSem(cid,name);var marked=hwMarkedSem(cid,name);
- if(sent>0){var rate=marked>0?done/marked:0;bars+=progBar('📒 Homework (physical)',Math.round(rate*sent),sent);}
- else if(marked>0){bars+=progBar('📒 Homework (physical)',done,marked);}
- if(['K1','K2','K3','K4','K5','K6','TeensB1','TeensB2'].indexOf(lv)>=0){var cn=(STATE.cambOneNum||{})[cid+'::'+name];if(cn){var a=sem===2?(cn.a2||0):(cn.a1||0),d=sem===2?(cn.d2||0):(cn.d1||0);bars+=progBar('💻 Cambridge One (online)',d,a);}}
- if(['K2','K3','K4','K5','K6','TeensB1'].indexOf(lv)>=0){var fc=fluentCountSem(cid,name);if(fc>0)bars+=progBar('🗣️ Fluent Steps (classes joined)',fc,0);}
+ if(sent>0){var rate=marked>0?done/marked:0;bars+=progBar('📒 Homework (paper)',Math.round(rate*sent),sent);}
+ else if(marked>0){bars+=progBar('📒 Homework (paper)',done,marked);}
+ if(['K1','K2','K3','K4','K5','K6','TeensB1','TeensB2'].indexOf(lv)>=0){var cn=(STATE.cambOneNum||{})[cid+'::'+name];if(cn){var a=sem===2?(cn.a2||0):(cn.a1||0),d=sem===2?(cn.d2||0):(cn.d1||0);bars+=progBar('💻 Cambridge One (online)',d,a);}else{bars+=progBarNote('💻 Cambridge One (online)','Not started');}}
+ if(['K2','K3','K4','K5','K6','TeensB1'].indexOf(lv)>=0){var fc=fluentCountSem(cid,name);var ft=fluentTotalSem();bars+=progBar('🗣️ Fluent Steps (classes joined)',fc,ft);}
  if(!bars)return '';
  return `<hr class="sep"><h3>📈 Progress at a glance</h3><p class="hint">What the school offers and how ${esc(parentFirst(cid,name))} made use of it this semester.</p>${bars}`;}
 function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
