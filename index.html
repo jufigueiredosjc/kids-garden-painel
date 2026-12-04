@@ -492,6 +492,10 @@ function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(STATE));}catch(e)
 /* ===== Cloud (Supabase) + Login ===== */
 function _isObj(o){return o&&typeof o==='object'&&!Array.isArray(o);}
 function _mObj(a,b){if(!_isObj(a)||!_isObj(b))return b===undefined?a:b;var o={},k;for(k in a)o[k]=a[k];for(k in b)o[k]=(_isObj(a[k])&&_isObj(b[k]))?_mObj(a[k],b[k]):b[k];return o;}
+/* AI reports are managed centrally (generated and pushed to the cloud). The CLOUD wins for any key that
+   already exists, so a machine holding an OLDER local cache can NEVER overwrite a published report; a
+   client may only ADD a key the cloud does not have yet. This stops the stale-cache revert bug. */
+function _mAi(a,b){var o={},k;for(k in a)o[k]=a[k];for(k in b)if(!(k in o)&&b[k]&&String(b[k]).trim())o[k]=b[k];return o;}
 /* Session identity for cloud merge & deletions. Cambridge Prep keeps ALL exam levels under one class id,
    so the key MUST include level (and the child for personalized) — otherwise two reports on the same date
    collide and one overwrites the other. */
@@ -530,7 +534,8 @@ function applyTombstones(m){var T=m&&m.tombstones;if(!T)return m;var any=false,k
 function mergeStatesForSave(base,loc){var m={},k;for(k in base)m[k]=base[k];for(k in loc)if(!(k in m))m[k]=loc[k];
  m.sessions=_mSessions(base.sessions||{},loc.sessions||{});m.addedStudents=_mAdded(base.addedStudents||{},loc.addedStudents||{});
  m.customClasses=_mById(base.customClasses||[],loc.customClasses||[]);m.teacherTasks=_mById(base.teacherTasks||[],loc.teacherTasks||[]);m.taskLog=_mById(base.taskLog||[],loc.taskLog||[]);m.patches=_mUniq(base.patches||[],loc.patches||[]);
- ['skills','tests','notes','messages','actions','dollarAdj','dollarAdj2','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','aiReport','attnResolved','showTests','cambOne','cambOneNum','noCambOne'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
+ ['skills','tests','notes','messages','actions','dollarAdj','dollarAdj2','dollarAdjNote','classMeta','students','archived','fluent','camb','coordNotes','trials','parentDevNote','attnResolved','showTests','cambOne','cambOneNum','noCambOne'].forEach(function(key){if(base[key]!==undefined||loc[key]!==undefined)m[key]=_mObj(base[key]||{},loc[key]||{});});
+ m.aiReport=_mAi(base.aiReport||{},loc.aiReport||{});
  /* Projects & book Units: union-by-id, richer version wins (so coordination publishes reach everyone). */
  m.projects=_mPub(base.projects||{},loc.projects||{});m.unitsAdd=_mPub(base.unitsAdd||{},loc.unitsAdd||{});
  m.tombstones=_mObj(base.tombstones||{},loc.tombstones||{});
@@ -3144,7 +3149,8 @@ function parentOverall(cid,name){const f=parentFirst(cid,name);const seed=seedOf
 function parentOverviewBullets(cid,name){const st=studentStats(cid,name);const prof=strongSkills(cid,name);const B=[];
  if(st.attRate!=null)B.push(`<b>Attendance:</b> ${st.attRate}%. ${st.attRate>=90?'A consistent presence in class.':st.attRate>=75?'A good presence in class.':'More regular attendance would support steady progress.'}`);
  if(prof.length)B.push(`<b>Confident in:</b> ${prof.map(esc).join(', ')}.`);
- B.push(`<b>Overall:</b> ${(function(){const ai=aiGet(cid,name,'overall',semesterCur());return ai?esc(stripDashes(ai)):parentOverall(cid,name);})()}`);
+ /* 'Overall' summary removed: it duplicated the development note. The narrative now lives only in
+    the 'A note on development' section. */
  return B;}
 /* Parent-facing note for a single unit test. Acts as a bilingual-development specialist: interprets the
    score band + the theme of the teacher's note (never echoing the raw note) into gentle, trustworthy words. */
@@ -3579,7 +3585,8 @@ const NURSERY_PARENT_LABELS={
 };
 /* Single source of truth for the report's Skills development block (parent vs coordination tone). */
 function reportSkillsHtml(cid,name,mode){
- if(mode==='parent'){const _ai=aiGet(cid,name,'skills',semesterCur());if(_ai){const _L=aiRenderList(_ai);return _L||`<div class="narr">${esc(stripDashes(_ai))}</div>`;}}
+ /* Skills always reflect the real dashboard data (book units/competencies + per-student assessments),
+    never the AI text. Nursery = developmental domains; Kinder = project+phonics; K1+ = by unit. */
  const c=getClass(cid);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  if(c.track==='nursery'){const snap=((STATE.skills[cid]||{})[0]||{})[name]||{};const chips=set.map(function(s){const v=snap[s]||'Not yet';const e=v==='Confident'?'🌸':v==='Emerging'?'🌿':'🌱';const lbl=(mode==='parent'&&NURSERY_PARENT_LABELS[s])?NURSERY_PARENT_LABELS[s]:s;return `<span class="chip">${e} ${esc(lbl)}</span>`;}).join(' ');const narr=mode==='coord'?coordNurserySkills(cid,name):parentSkillsNarrative(cid,name);return `<div style="margin-bottom:6px">${chips}</div><div class="narr">${esc(narr)}</div>`;}
  if(['Kinder','KinderPlus'].indexOf(c.level)>=0){
@@ -3616,7 +3623,23 @@ function progressAtGlance(cid,name){var c=getClass(cid);if(!c)return '';var lv=c
  if(['K2','K3','K4','K5','K6','TeensB1'].indexOf(lv)>=0){var fc=fluentCountSem(cid,name);var ft=fluentTotalSem();bars+=progBar('🗣️ Fluent Steps (classes joined)',fc,ft);}
  if(!bars)return '';
  return `<hr class="sep"><h3>📈 Progress at a glance</h3><p class="hint">What the school offers and how ${esc(parentFirst(cid,name))} made use of it this semester.</p>${bars}`;}
-function parentProjectsYoung(cid){var c=getClass(cid);if(!c)return '';if(['Nursery','Toddlers','Kinder','KinderPlus'].indexOf(c.level)<0&&c.track!=='nursery')return '';var ps=[];try{ps=projectsByKey(c.name).map(function(p){return p&&p.name;}).filter(Boolean);}catch(e){}if(!ps.length)return '';return `<hr class="sep"><h3>🎨 Projects we explored</h3><div class="narr">This semester the class explored playful, hands-on projects (${ps.map(function(x){return esc(x);}).join(', ')}), learning English through meaningful, real experiences.</div>`;}
+/* Projects, PER CHILD: we only list projects for which THIS child's own observations this semester
+   show evidence (so a child who joined mid-year is not credited with projects done before they arrived). */
+var PROJ_STOP={about:1,all:1,four:1,your:1,their:1,this:1,that:1,with:1,from:1,into:1,means:1,things:1};
+function classProjectNames(c){var keys=[c.name,c.level];
+ if(c.level==='Nursery'||c.track==='nursery')keys.push('Nursery 3y');
+ if(c.level==='KinderPlus')keys.push('Kinder Plus','KinderPlus');
+ if(c.level==='Toddlers')keys.push('Toddlers');
+ var out=[];STATE.projects=STATE.projects||{};keys.forEach(function(k){(STATE.projects[k]||[]).forEach(function(p){if(p&&p.name&&out.indexOf(p.name)<0)out.push(p.name);});});return out;}
+function parentProjectsYoung(cid,name){var c=getClass(cid);if(!c)return '';if(['Nursery','Toddlers','Kinder','KinderPlus'].indexOf(c.level)<0&&c.track!=='nursery')return '';
+ var all=classProjectNames(c);if(!all.length)return '';
+ var obs=obsForSemester(cid,name,semesterCur()).join(' ').toLowerCase();if(!obs)return '';
+ var did=all.filter(function(p){var t=String(p).toLowerCase();if(obs.indexOf(t)>=0)return true;
+   var words=t.split(/\s+/).filter(function(w){return w.length>3&&!PROJ_STOP[w];});
+   return words.some(function(w){var stem=w.replace(/s$/,'');return obs.indexOf(stem)>=0;});});
+ if(!did.length)return '';
+ var f=parentFirst(cid,name);
+ return `<hr class="sep"><h3>🎨 Projects we explored</h3><div class="narr">This semester ${esc(f)} took part in our hands on projects (${did.map(function(x){return esc(x);}).join(', ')}), learning English through meaningful, real experiences.</div>`;}
 function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  const c=getClass(cid);const L=LEVELS[c.level]||{};const st=studentStats(cid,name);const rst=reportStats(cid,name);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  const skl=STATE.skills[cid]||{};const skillSummary={};
@@ -3627,7 +3650,7 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  if(inc('howDoing'))S+=`<hr class="sep"><h3>🌟 How ${f} is doing</h3><div class="narr"><ul style="margin:0 0 0 18px">${parentOverviewBullets(cid,name).map(x=>`<li style="margin-bottom:5px">${x}</li>`).join('')}</ul></div>${parentCefrNote(cid,name)}`;
  if(inc('attendance'))S+=`<hr class="sep"><h3>📊 Attendance & engagement</h3><div class="stat-grid" style="margin-bottom:8px"><div class="stat blue"><div class="n">${rst.attRate==null?'—':rst.attRate+'%'}</div><div class="l">Attendance</div></div><div class="stat"><div class="n">${rst.seen}</div><div class="l">Classes recorded (this semester)</div></div></div>`;if(inc('progress'))S+=progressAtGlance(cid,name);
  if(inc('skills'))S+=`<hr class="sep"><h3>🎯 Skills development</h3>${reportSkillsHtml(cid,name,'parent')}${c.level==='TeensB2'?parentB2SkillsComment(cid,name):''}${c.track==='phonics'?`<hr class="sep"><h3>🔡 Jolly Phonics</h3><div class="narr">${esc(parentPhonics(cid,name))}</div>`:''}`;
- if(inc('skills'))S+=parentProjectsYoung(cid);
+ if(inc('skills'))S+=parentProjectsYoung(cid,name);
  if(inc('tests')&&hasTests(c)&&testsShownFor(cid))S+=parentTestsSection(cid,name,tests);
  if(inc('highlights'))S+=`<hr class="sep"><h3>⭐ Highlights</h3>${parentHighlights(cid,name)}`;
  if(inc('extra'))S+=parentExtraActivities(cid,name);
