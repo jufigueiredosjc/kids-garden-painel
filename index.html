@@ -3299,7 +3299,11 @@ function parentExtraActivities(cid,name){const c=getClass(cid);const f=parentFir
     sessions attended THIS semester and a short observation. No "weeks ago" wording. (items 1 and 3) */
  if(['K2','K3','K4','K5','K6','TeensB1'].indexOf(c.level)>=0){
    var teenF=['TeensB1','TeensB2'].indexOf(c.level)>=0;var cnt=fluentCountSem(cid,name);var fobs=fluentObsSem(cid,name);var body;
-   if(cnt>0){
+   /* 2nd-semester: a hand-reviewed Fluent paragraph (fluentpara) takes precedence, shown as-is. */
+   var _fp=(String(semesterCur()).charAt(0)==='2')?aiGet(cid,name,'fluentpara',semesterCur()):'';
+   if(_fp){
+     body=stripDashes(_fp);
+   }else if(cnt>0){
      body=teenF?`${f} takes part in our Monday Fluent Steps conversation club, joining ${cnt} session${cnt===1?'':'s'} this semester. It is an extra weekly hour to use English freely through games and current topics, which strengthens spoken fluency and confidence.`:`${f} joins our Monday Fluent Steps conversation club, with ${cnt} class${cnt===1?'':'es'} this semester. It is a fun extra hour to speak English through online games and curiosities, nurturing oral confidence and spontaneity.`;
      if(fobs)body+=` In the sessions, ${esc(fobs)}`;
    }else{
