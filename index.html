@@ -3652,9 +3652,12 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  if(inc('skills'))S+=`<hr class="sep"><h3>🎯 Skills development</h3>${reportSkillsHtml(cid,name,'parent')}${c.level==='TeensB2'?parentB2SkillsComment(cid,name):''}${c.track==='phonics'?`<hr class="sep"><h3>🔡 Jolly Phonics</h3><div class="narr">${esc(parentPhonics(cid,name))}</div>`:''}`;
  if(inc('skills'))S+=parentProjectsYoung(cid,name);
  if(inc('tests')&&hasTests(c)&&testsShownFor(cid))S+=parentTestsSection(cid,name,tests);
- if(inc('highlights'))S+=`<hr class="sep"><h3>⭐ Highlights</h3>${parentHighlights(cid,name)}`;
+ /* Highlights: hidden in the 2nd semester only (to give the development note more room). 1st sem unchanged. */
+ if(inc('highlights')&&String(semesterCur()).charAt(0)!=='2')S+=`<hr class="sep"><h3>⭐ Highlights</h3>${parentHighlights(cid,name)}`;
  if(inc('extra'))S+=parentExtraActivities(cid,name);
- if(inc('devNote'))S+=`<hr class="sep"><h3>🧠 A note on ${f}'s development</h3><div class="narr">${esc(parentDevNoteText(cid,name))}</div>`;
+ /* A note on development. In the 2nd semester, a hand-reviewed draft (devnote2) takes precedence and is
+    rendered as paragraphs for the longer text. 1st semester keeps the existing note logic untouched. */
+ if(inc('devNote')){var _dn2=(String(semesterCur()).charAt(0)==='2')?aiGet(cid,name,'devnote2',semesterCur()):'';var _dntxt=stripDashes(_dn2||parentDevNoteText(cid,name));var _dnhtml=_dntxt.split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 9px">'+esc(p.trim())+'</p>';}).join('');S+=`<hr class="sep"><h3>🧠 A note on ${f}'s development</h3><div class="narr">${_dnhtml}</div>`;}
  return `<div class="card rpt-card">${parentHeader()}<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div></div><div class="muted small">${semesterLabel()} · reflects this semester's classes</div>${S}<hr class="sep"><p class="center muted small">${['TeensB1','TeensB2'].indexOf(c.level)>=0?'🌟 At Kids Garden, we believe in every student and their journey with English. Thank you for continuing to grow with us.':'🌱 At Kids Garden we truly care about every child. Thank you for growing with us.'}</p></div>`;}
 function downloadBothSemesters(cid){const c=getClass(cid);if(!c)return;const studs=activeStudents(c);if(!studs.length){toast('No active students in this class');return;}
  const prev=SEM_OVERRIDE;const y=(semesterAuto().split('-')[1]||String(new Date().getFullYear()));
