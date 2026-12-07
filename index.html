@@ -154,6 +154,16 @@ tr:last-child td{border-bottom:none}
 .narr{background:linear-gradient(120deg,#F3E6F3,#EDF7E4);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.65;color:#2b3f4d}
 .muted{color:var(--muted)}.small{font-size:12px}.center{text-align:center}
 hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
+/* Teens B2 report: more "teen" — blue & green only, tighter spacing, smaller headings. */
+.rpt-teen2 .sep{margin:9px 0}
+.rpt-teen2 h3{font-size:15px;margin:10px 0 5px;color:#13406e}
+.rpt-teen2 .narr{background:linear-gradient(120deg,#E7EEF6,#E1F7E8);padding:12px 14px;font-size:12.8px;line-height:1.5}
+.rpt-teen2 .comp{border-left-color:#13406e !important;margin-bottom:7px;padding:9px 12px}
+.rpt-teen2 .comp h5{color:#13406e}
+.rpt-teen2 .stat{padding:10px 14px}
+.rpt-teen2 .stat .n{font-size:22px}
+.rpt-teen2 .stat.blue{background:#E7EEF6}
+.rpt-teen2 .stat.blue .n{color:#13406e}
 .rpt-runhead{display:none}.rpt-block{width:100%;border-collapse:collapse}.rpt-block>tbody>tr>td,.rpt-block>thead>tr>td{padding:0}
 @media print{@page{size:A4;margin:12mm}.topbar,.tabs,.no-print,.back{display:none!important}.wrap{padding:0}.card{box-shadow:none;border:1px solid #ccc}.rpt-block+.rpt-block{break-before:page;page-break-before:always}.rpt-block thead{display:table-header-group}.rpt-runhead{display:block;font-size:10px;color:#042342;font-weight:800;border-bottom:1px solid #bbb;padding:0 0 3px;margin-bottom:6px}.rpt-card{break-inside:auto}h3{break-after:avoid}.stat-grid,.tbl-wrap,.narr,.comp,.flag{break-inside:avoid;page-break-inside:avoid}}
 </style>
@@ -3120,7 +3130,7 @@ function aiPanel(cid,name){const sem=semesterCur();const ns=esc(name).replace(/'
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" style="background:#6A1B9A;border-color:#6A1B9A" onclick="aiGenAll('${cid}','${ns}')">✨ Generate all with AI</button>
   ${secs.map(function(s){return `<button class="btn ghost sm" onclick="aiGenSection('${cid}','${ns}','${s[0]}')">↻ ${esc(s[1])}${aiGet(cid,name,s[0],sem)?' ✓':''}</button>`;}).join('')}
   ${any?`<button class="btn ghost sm" style="color:var(--bad)" onclick="aiClear('${cid}','${ns}')">↺ Clear AI</button>`:''}</div></div>`;}
-function parentHeader(){const logo=(document.querySelector('.logo-img')||{}).src||'';return `<div style="display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--green);padding-bottom:14px;margin-bottom:16px">${logo?`<img src="${logo}" style="height:54px;width:auto">`:'<div></div>'}<div style="margin-left:auto;text-align:right"><h2 style="margin:0;color:var(--navy)">Progress Report</h2><div class="muted small">Neuroscience-based bilingual education</div></div></div>`;}
+function parentHeader(teen){const logo=(document.querySelector('.logo-img')||{}).src||'';var lh=teen?32:54;var pb=teen?8:14;var mb=teen?10:16;return `<div style="display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--green);padding-bottom:${pb}px;margin-bottom:${mb}px">${logo?`<img src="${logo}" style="height:${lh}px;width:auto">`:'<div></div>'}<div style="margin-left:auto;text-align:right"><h2 style="margin:0;color:var(--navy)${teen?';font-size:17px':''}">Progress Report</h2><div class="muted small">Neuroscience-based bilingual education</div></div></div>`;}
 function parentFirst(cid,name){return (displayName(cid,name)||name).split(' ')[0];}
 /* Distinctive positive traits observed for THIS child, read ONLY from positive-toned written observations,
    so each child's report reflects their own real classroom self (this is what makes reports differ per child). */
@@ -3620,9 +3630,10 @@ function progBar(label,done,total){var pct=total>0?Math.min(100,Math.round(done/
 function fluentTotalSem(){var R=semDateRange(semesterCur());var dt={};((STATE.sessions||{}).fluent_steps||[]).forEach(function(x){var d=x.date||'';if(d>=R.from&&d<=R.to)dt[d]=1;});return Object.keys(dt).length;}
 function progBarNote(label,note){return '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px"><span>'+label+'</span><span style="font-weight:700;color:#C62828">'+note+'</span></div><div style="height:10px;background:#eef1f4;border-radius:6px;overflow:hidden"><div style="height:100%;width:0%"></div></div></div>';}
 function progressAtGlance(cid,name){var c=getClass(cid);if(!c)return '';var lv=c.level;if(lv==='Nursery'||lv==='Toddlers'||c.track==='nursery')return '';var sem=(String(semesterCur()).charAt(0)==='2')?2:1;var bars='';
- var sent=(HW_SENT[lv]||{})[sem]||0;var done=hwDoneSem(cid,name);var marked=hwMarkedSem(cid,name);
+ /* Teens B2: no faithful paper-homework record, so the homework bar is removed (Cambridge One only). */
+ if(lv!=='TeensB2'){var sent=(HW_SENT[lv]||{})[sem]||0;var done=hwDoneSem(cid,name);var marked=hwMarkedSem(cid,name);
  if(sent>0){var rate=marked>0?done/marked:0;bars+=progBar('📒 Homework (paper)',Math.round(rate*sent),sent);}
- else if(marked>0){bars+=progBar('📒 Homework (paper)',done,marked);}
+ else if(marked>0){bars+=progBar('📒 Homework (paper)',done,marked);}}
  if(['K1','K2','K3','K4','K5','K6','TeensB1','TeensB2'].indexOf(lv)>=0&&!(STATE.noCambOne&&STATE.noCambOne[cid+'::'+name])){var cn=(STATE.cambOneNum||{})[cid+'::'+name];if(cn){var a=sem===2?(cn.a2||0):(cn.a1||0),d=sem===2?(cn.d2||0):(cn.d1||0);bars+=progBar('💻 Cambridge One (online)',d,a);}else{bars+=progBarNote('💻 Cambridge One (online)','Not started');}}
  if(['K2','K3','K4','K5','K6','TeensB1'].indexOf(lv)>=0){var fc=fluentCountSem(cid,name);var ft=fluentTotalSem();bars+=progBar('🗣️ Fluent Steps (classes joined)',fc,ft);}
  if(!bars)return '';
@@ -3651,8 +3662,11 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  const tests=[];const t=STATE.tests[cid]||{};Object.entries(t).forEach(([u,rows])=>{const r=rows.find(x=>x.student===name);if(r)tests.push({u,...r});});
  const f=parentFirst(cid,name);
  let S='';
- if(inc('howDoing'))S+=`<hr class="sep"><h3>🌟 How ${f} is doing</h3><div class="narr"><ul style="margin:0 0 0 18px">${parentOverviewBullets(cid,name).map(x=>`<li style="margin-bottom:5px">${x}</li>`).join('')}</ul></div>${parentCefrNote(cid,name)}`;
- if(inc('attendance'))S+=`<hr class="sep"><h3>📊 Attendance & engagement</h3><div class="stat-grid" style="margin-bottom:8px"><div class="stat blue"><div class="n">${rst.attRate==null?'—':rst.attRate+'%'}</div><div class="l">Attendance</div></div><div class="stat"><div class="n">${rst.seen}</div><div class="l">Classes recorded (this semester)</div></div></div>`;if(inc('progress'))S+=progressAtGlance(cid,name);
+ /* Teens B2: the "How X is doing" summary is removed (its numbers can differ from the Attendance
+    section when some classes were not recorded); the development note carries the narrative instead. */
+ if(inc('howDoing')&&c.level!=='TeensB2')S+=`<hr class="sep"><h3>🌟 How ${f} is doing</h3><div class="narr"><ul style="margin:0 0 0 18px">${parentOverviewBullets(cid,name).map(x=>`<li style="margin-bottom:5px">${x}</li>`).join('')}</ul></div>${parentCefrNote(cid,name)}`;
+ /* Teens B2: "Classes recorded" is hidden (some classes were not registered). Attendance % stays. */
+ if(inc('attendance'))S+=`<hr class="sep"><h3>📊 Attendance${c.level==='TeensB2'?'':' & engagement'}</h3><div class="stat-grid" style="margin-bottom:8px"><div class="stat blue"><div class="n">${rst.attRate==null?'—':rst.attRate+'%'}</div><div class="l">Attendance</div></div>${c.level==='TeensB2'?'':`<div class="stat"><div class="n">${rst.seen}</div><div class="l">Classes recorded (this semester)</div></div>`}</div>`;if(inc('progress'))S+=progressAtGlance(cid,name);
  if(inc('skills'))S+=`<hr class="sep"><h3>🎯 Skills development</h3>${reportSkillsHtml(cid,name,'parent')}${c.level==='TeensB2'?parentB2SkillsComment(cid,name):''}${c.track==='phonics'?`<hr class="sep"><h3>🔡 Jolly Phonics</h3><div class="narr">${esc(parentPhonics(cid,name))}</div>`:''}`;
  if(inc('skills'))S+=parentProjectsYoung(cid,name);
  if(inc('tests')&&hasTests(c)&&testsShownFor(cid))S+=parentTestsSection(cid,name,tests);
@@ -3662,7 +3676,15 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  /* A note on development. In the 2nd semester, a hand-reviewed draft (devnote2) takes precedence and is
     rendered as paragraphs for the longer text. 1st semester keeps the existing note logic untouched. */
  if(inc('devNote')){var _dn2=(String(semesterCur()).charAt(0)==='2')?aiGet(cid,name,'devnote2',semesterCur()):'';var _dntxt=stripDashes(_dn2||parentDevNoteText(cid,name));var _dnhtml=_dntxt.split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 9px">'+esc(p.trim())+'</p>';}).join('');S+=`<hr class="sep"><h3>🧠 A note on ${f}'s development</h3><div class="narr">${_dnhtml}</div>`;}
- return `<div class="card rpt-card">${parentHeader()}<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div></div><div class="muted small">${semesterLabel()} · reflects this semester's classes</div>${S}<hr class="sep"><p class="center muted small">${['TeensB1','TeensB2'].indexOf(c.level)>=0?'🌟 At Kids Garden, we believe in every student and their journey with English. Thank you for continuing to grow with us.':'🌱 At Kids Garden we truly care about every child. Thank you for growing with us.'}</p></div>`;}
+ var _t2=c.level==='TeensB2';
+ var _idrow=_t2
+  ? `<div class="row c2" style="margin-bottom:4px"><div><label class="fl">Student</label><div style="font-size:19px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div>`
+  : `<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div>`;
+ var _top=_t2?'':`<div class="muted small">${semesterLabel()} · reflects this semester's classes</div>`;
+ var _foot=_t2
+  ? `<hr class="sep"><p class="center muted small">${esc((new Date()).toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</p>`
+  : `<hr class="sep"><p class="center muted small">${['TeensB1','TeensB2'].indexOf(c.level)>=0?'🌟 At Kids Garden, we believe in every student and their journey with English. Thank you for continuing to grow with us.':'🌱 At Kids Garden we truly care about every child. Thank you for growing with us.'}</p>`;
+ return `<div class="card rpt-card${_t2?' rpt-teen2':''}">${parentHeader(_t2)}${_idrow}${_top}${S}${_foot}</div>`;}
 function downloadBothSemesters(cid){const c=getClass(cid);if(!c)return;const studs=activeStudents(c);if(!studs.length){toast('No active students in this class');return;}
  const prev=SEM_OVERRIDE;const y=(semesterAuto().split('-')[1]||String(new Date().getFullYear()));
  toast('⬇️ Preparing '+studs.length+' files (1st + 2nd semester)…');
