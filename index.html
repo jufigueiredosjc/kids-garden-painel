@@ -3702,6 +3702,13 @@ const B2_FOCUS={
  "Writing":"Produce organised essays, articles, reviews and blog posts for the intended audience and purpose. Develop arguments and recommendations with supporting detail. Use coherent paragraphs, varied linking language and an appropriate register. Engage the reader when the task calls for a personal style.",
  "Use of English":"Use zero and first conditionals, gerunds and infinitives, adverbs of degree, relative clauses and conjunctions accurately. Use modals and related forms to express ability, certainty, permission, obligation, prohibition, necessity and advice. Distinguish simple and continuous forms of the Present Perfect and Past Perfect. Use relevant vocabulary, collocations, phrasal verbs, negative prefixes and suffixes that form nouns for people.",
  "Exam Strategies":"Predict what to listen for and confirm answers with evidence. Read for overall meaning before scanning for detail. Use context, reference words and connectors to infer meaning and check gaps. Identify the grammar and meaning required before selecting a form. Justify opinions, comparisons and recommendations, and invite the speaking partner to contribute."};
+const B1_FOCUS={
+ "Listening":"Identify main ideas, specific details, opinions and supporting information in conversations and discussions about work, incidents, food and weather. Understand modal verbs of probability, the present perfect continuous and conditional forms in spoken contexts.",
+ "Speaking":"Discuss careers and ambitions, food and eating habits, online safety and weather. Give opinions with reasons and examples; describe pictures and possible outcomes. Use modals of probability, the present perfect continuous, reported speech and questions, conditionals and wish structures in context.",
+ "Reading":"Identify main ideas and specific information in narratives, news reports, plays and informational texts. Recognise reported speech and modal verbs in context; interpret food labels, weather information, events and cause-and-effect relationships.",
+ "Writing":"Write organised texts about careers and professional experiences, news reports, restaurant reviews, emails and weather reports. Present relevant details, express and support opinions, and use reported speech, modal verbs and conditional structures where appropriate.",
+ "Use of English":"Use modal verbs of probability and deduction, the present perfect continuous, reporting verbs and reported questions. Apply reflexive pronouns, too and enough, first and second conditionals and I wish structures. Use vocabulary related to work, crime and online safety, food and weather appropriately.",
+ "Exam Strategies":"Read questions before listening and focus on the information needed. Read for the main idea and scan for specific details. In speaking, give an opinion supported by a reason and example; describe and interpret pictures. Organise written responses with relevant details."};
 function teensB2Assess(cid,name){var sk=STATE.skills[cid]||{};var out={};
  B2_SKILLS.forEach(function(s){var prof=0,dev=0;['4','5','6','7','8'].forEach(function(p){var r=(sk[p]||{})[name];if(r){var v=r[s];if(v==='Proficient')prof++;else if(v==='Developing')dev++;}});out[s]=(prof+dev===0)?'Not assessed':(prof>=dev?'Proficient':'Developing');});
  return out;}
@@ -3728,6 +3735,33 @@ function teensB2Report(cid,name,sel){
   ${comp}${asmt}${comm}${att}
   <div class="b2foot">${esc(my)}</div>
  </div>`;}
+/* Teens B1 formal report — identical formatting to Teens B2 (same layout, Cambridge logo, A4 print and
+   the coordinator's section choice). Only the title, competencies (Units 6-9) and assessed units differ. */
+function teensB1Assess(cid,name){var sk=STATE.skills[cid]||{};var out={};
+ B2_SKILLS.forEach(function(s){var prof=0,dev=0;['5','6','7','8'].forEach(function(p){var r=(sk[p]||{})[name];if(r){var v=r[s];if(v==='Proficient')prof++;else if(v==='Developing')dev++;}});out[s]=(prof+dev===0)?'Not assessed':(prof>=dev?'Proficient':'Developing');});
+ return out;}
+function teensB1Report(cid,name,sel){
+ var inc=function(k){return !sel||sel[k]!==false;};
+ var c=getClass(cid);var f=parentFirst(cid,name);var rst=reportStats(cid,name);
+ var logo=(document.querySelector('.logo-img')||{}).src||'';
+ var assess=teensB1Assess(cid,name);
+ var _ov=(STATE.parentDevNote&&STATE.parentDevNote[cid+'::'+name]);
+ var note=stripDashes((_ov&&String(_ov).trim())?_ov:(aiGet(cid,name,'devnote2',semesterCur())||parentDevNoteText(cid,name)));
+ var noteHtml=note.split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 8px">'+esc(p.trim())+'</p>';}).join('');
+ var my=(new Date()).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+ var focusRows=B2_SKILLS.map(function(s){return '<tr><td class="sk">'+esc(s)+'</td><td>'+esc(B1_FOCUS[s])+'</td></tr>';}).join('');
+ var aRows=B2_SKILLS.map(function(s){var v=assess[s];return '<tr><td class="sk">'+esc(s)+'</td><td class="ck">'+(v==='Proficient'?'✓':'')+'</td><td class="ck">'+(v==='Developing'?'✓':'')+'</td></tr>';}).join('');
+ var comp=inc('competencies')?`<h3 class="b2h">Cambridge Assessed Competencies (Units 6–9)</h3><p class="b2intro">At B1 level, learners communicate about familiar and real-world topics, express and support opinions, and produce clear, organised spoken and written texts. The areas assessed this semester were:</p><table class="b2tbl"><tr><th class="sk">Skill</th><th>Learning focus</th></tr>${focusRows}</table>`:'';
+ var asmt=inc('skills')?`<h3 class="b2h">Assessment</h3><table class="b2tbl b2assess"><tr><th class="sk">Skill</th><th class="ck">Proficient</th><th class="ck">Developing</th></tr>${aRows}</table>`:'';
+ var comm=inc('devNote')?`<h3 class="b2h">Teacher's Comments</h3><div class="b2narr">${noteHtml}</div>`:'';
+ var att=inc('attendance')?`<h3 class="b2h">Attendance</h3><div class="b2att">${rst.attRate==null?'—':rst.attRate+'%'} attendance this semester.</div>`:'';
+ return `<div class="card rpt-card rpt-b2">
+  <div class="b2head">${logo?`<img src="${logo}" style="height:36px;width:auto">`:''}<div class="b2sch"><div class="b2school">Kid's Garden – Escola de Inglês</div><div class="b2addr">Avenida Barão do Rio Branco, 309 – São José dos Campos / SP</div></div><img src="${CAMB_LOGO}" alt="We prepare for Cambridge English Qualifications" class="b2camb"></div>
+  <div class="b2title">STUDENT PROGRESS REPORT · Teens B1 · 2026</div>
+  <div class="b2meta"><b>Student:</b> ${esc(displayName(cid,name))} &nbsp;·&nbsp; <b>Teacher:</b> ${esc(c.teacher)}</div>
+  ${comp}${asmt}${comm}${att}
+  <div class="b2foot">${esc(my)}</div>
+ </div>`;}
 function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  const c=getClass(cid);const L=LEVELS[c.level]||{};const st=studentStats(cid,name);const rst=reportStats(cid,name);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  const skl=STATE.skills[cid]||{};const skillSummary={};
@@ -3735,6 +3769,7 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  const tests=[];const t=STATE.tests[cid]||{};Object.entries(t).forEach(([u,rows])=>{const r=rows.find(x=>x.student===name);if(r)tests.push({u,...r});});
  const f=parentFirst(cid,name);
  if(c.level==='TeensB2')return teensB2Report(cid,name,sel);
+ if(c.level==='TeensB1')return teensB1Report(cid,name,sel);
  let S='';
  /* Teens B2: the "How X is doing" summary is removed (its numbers can differ from the Attendance
     section when some classes were not recorded); the development note carries the narrative instead. */
@@ -3783,11 +3818,11 @@ function printParentAll(cid){const c=getClass(cid);openReportPrint('Progress Rep
 const PARENT_SECTIONS=[["howDoing","🌟 How the child is doing"],["attendance","📊 Attendance & engagement"],["progress","📈 Progress at a glance"],["skills","🎯 Skills development"],["tests","🧪 Unit tests"],["highlights","⭐ Highlights"],["extra","✨ Extra activities"],["devNote","🧠 A note on development (coordination's message to the family)"]];
 const PICK_LEVELS=["K1","K2","K3","K4","K5","K6","TeensB1","TeensB2"];
 /* Teens B2 formal report: the coordinator chooses which parts to include (attendance is optional). */
-const B2_SECTIONS=[["competencies","📚 Cambridge competencies (Units 5–9)"],["skills","✅ Assessment (Proficient / Developing)"],["devNote","💬 Teacher's Comments"],["attendance","📊 Attendance"]];
+const B2_SECTIONS=[["competencies","📚 Cambridge competencies"],["skills","✅ Assessment (Proficient / Developing)"],["devNote","💬 Teacher's Comments"],["attendance","📊 Attendance"]];
 function canPickSections(c){return !!(c&&PICK_LEVELS.indexOf(c.level)>=0);}
 function parentPickModal(cid,name){const c=getClass(cid);if(!c)return;const ex=document.getElementById('psmodal');if(ex)ex.remove();
  const all=name==='__ALL__';const who=all?('all '+activeStudents(c).length+' students'):displayName(cid,name);
- const SECTS=(c.level==='TeensB2')?B2_SECTIONS:PARENT_SECTIONS;
+ const SECTS=(c.level==='TeensB2'||c.level==='TeensB1')?B2_SECTIONS:PARENT_SECTIONS;
  const rows=SECTS.filter(s=>s[0]!=='tests'||hasTests(c)).map(s=>`<label style="display:flex;align-items:center;gap:9px;padding:6px 0;cursor:pointer"><input type="checkbox" class="pschk" value="${s[0]}" checked style="width:17px;height:17px"> <span>${s[1]}</span></label>`).join('');
  const ns=esc(name).replace(/'/g,"\\'");
  const w=document.createElement('div');w.id='psmodal';w.className='od-overlay';w.style.background='rgba(4,35,66,.45)';
