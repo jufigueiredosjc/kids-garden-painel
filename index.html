@@ -3745,12 +3745,14 @@ function teensB1Report(cid,name,sel){
  var c=getClass(cid);var f=parentFirst(cid,name);var rst=reportStats(cid,name);
  var logo=(document.querySelector('.logo-img')||{}).src||'';
  var assess=teensB1Assess(cid,name);
- /* Comment: a REAL coordinator edit wins; a leftover note equal to the automatic text is ignored so the
-    teacher's note (devnote2) shows. This survives a stale cache re-saving the old automatic note. */
- var _auto=parentDevNoteAuto(cid,name);
- var _ov=(STATE.parentDevNote&&STATE.parentDevNote[cid+'::'+name]);var _ovt=_ov?String(_ov).trim():'';
- var _real=(_ovt&&_ovt!==String(_auto).trim()&&stripDashes(_ovt)!==stripDashes(String(_auto).trim()))?_ov:'';
- var note=stripDashes(_real||aiGet(cid,name,'devnote2',semesterCur())||_auto);
+ /* Comment: a REAL coordinator edit wins. A leftover AUTOMATIC note (recognised by its neuroscience-style
+    signature phrases, or equal to the current auto text) is removed and ignored, so the teacher's note
+    (devnote2 from the PDF) shows. This survives a stale cache that keeps re-saving the old automatic note. */
+ var _k=cid+'::'+name;var _ov=(STATE.parentDevNote&&STATE.parentDevNote[_k]);var _ovt=_ov?String(_ov).trim():'';
+ var _stale=!!_ovt&&(/the way the brain learns best|meets English as something to use and explore|^At Kids Garden,|^Here at Kids Garden,|^Week by week,|English reaches /.test(_ovt)||_ovt===String(parentDevNoteAuto(cid,name)).trim());
+ if(_stale){try{delete STATE.parentDevNote[_k];}catch(e){}}
+ var _real=(_ovt&&!_stale)?_ov:'';
+ var note=stripDashes(_real||aiGet(cid,name,'devnote2',semesterCur())||parentDevNoteAuto(cid,name));
  var noteHtml=note.split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 8px">'+esc(p.trim())+'</p>';}).join('');
  var my=(new Date()).toLocaleDateString('en-US',{month:'long',year:'numeric'});
  var focusRows=B2_SKILLS.map(function(s){return '<tr><td class="sk">'+esc(s)+'</td><td>'+esc(B1_FOCUS[s])+'</td></tr>';}).join('');
