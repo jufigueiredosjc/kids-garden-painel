@@ -164,6 +164,23 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 .rpt-teen2 .stat .n{font-size:22px}
 .rpt-teen2 .stat.blue{background:#E7EEF6}
 .rpt-teen2 .stat.blue .n{color:#13406e}
+/* Teens B2 formal Student Progress Report (blue & green, adult). */
+.rpt-b2{font-size:13px;color:#13324f}
+.rpt-b2 .b2head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #1B7A3A;padding-bottom:8px;margin-bottom:8px}
+.rpt-b2 .b2school{font-weight:800;color:#13406e;font-size:15px}
+.rpt-b2 .b2addr{font-size:11px;color:#55707f}
+.rpt-b2 .b2title{text-align:center;font-weight:800;color:#13406e;font-size:16px;letter-spacing:.4px;margin:6px 0}
+.rpt-b2 .b2meta{font-size:13px;margin:6px 0 2px;color:#13324f}
+.rpt-b2 .b2h{font-size:14px;color:#1B7A3A;border-bottom:1px solid #cfe5d6;margin:13px 0 6px;padding-bottom:3px}
+.rpt-b2 .b2intro{font-size:12px;color:#33515f;margin:0 0 6px}
+.rpt-b2 .b2tbl{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:2px}
+.rpt-b2 .b2tbl th{background:#E7EEF6;color:#13406e;text-align:left;padding:6px 8px;border:1px solid #d3e0ea}
+.rpt-b2 .b2tbl td{padding:6px 8px;border:1px solid #e3e9ee;vertical-align:top;color:#33515f}
+.rpt-b2 .b2tbl td.sk,.rpt-b2 .b2tbl th.sk{font-weight:700;color:#13406e;width:132px}
+.rpt-b2 .b2tbl .ck{text-align:center;width:92px;color:#1B7A3A;font-weight:800;font-size:14px}
+.rpt-b2 .b2narr{background:linear-gradient(120deg,#E7EEF6,#E1F7E8);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:12.5px;line-height:1.5;color:#2b3f4d}
+.rpt-b2 .b2att{font-size:13px;font-weight:600;color:#13406e}
+.rpt-b2 .b2foot{text-align:center;color:#55707f;font-size:11px;margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
 .rpt-runhead{display:none}.rpt-block{width:100%;border-collapse:collapse}.rpt-block>tbody>tr>td,.rpt-block>thead>tr>td{padding:0}
 @media print{@page{size:A4;margin:12mm}.topbar,.tabs,.no-print,.back{display:none!important}.wrap{padding:0}.card{box-shadow:none;border:1px solid #ccc}.rpt-block+.rpt-block{break-before:page;page-break-before:always}.rpt-block thead{display:table-header-group}.rpt-runhead{display:block;font-size:10px;color:#042342;font-weight:800;border-bottom:1px solid #bbb;padding:0 0 3px;margin-bottom:6px}.rpt-card{break-inside:auto}h3{break-after:avoid}.stat-grid,.tbl-wrap,.narr,.comp,.flag{break-inside:avoid;page-break-inside:avoid}}
 </style>
@@ -3655,12 +3672,53 @@ function parentProjectsYoung(cid,name){var c=getClass(cid);if(!c)return '';if(['
  if(!did.length)return '';
  var f=parentFirst(cid,name);
  return `<hr class="sep"><h3>🎨 Projects we explored</h3><div class="narr">This semester ${esc(f)} took part in our hands on projects (${did.map(function(x){return esc(x);}).join(', ')}), learning English through meaningful, real experiences.</div>`;}
+/* ===== Teens B2 formal "Student Progress Report" (adult format, modelled on the 2025 report) =====
+   Uses the dashboard's own data: Skills & Competencies assessed in Units 5 to 9 (Developing/Proficient),
+   the teacher's per-student note, and attendance. No history is ever changed. */
+const B2_SKILLS=['Listening','Speaking','Reading','Writing','Use of English','Exam Strategies'];
+const B2_FOCUS={
+ "Listening":"Identify main ideas, specific details, opinions and degrees of certainty in extended conversations, discussions and presentations. Follow how speakers support arguments, explain choices, propose solutions and invite others to contribute. Interpret grammar and vocabulary in context to clarify meaning.",
+ "Speaking":"Give organised presentations and express opinions supported by reasons, examples or evidence. Describe and compare photographs, evaluate options and justify recommendations. Keep discussions moving by inviting contributions, responding to ideas and asking follow up questions. Use tone and body language to support meaning.",
+ "Reading":"Identify main ideas, specific information, viewpoint, purpose and supporting evidence across a range of texts. Infer meaning, attitude and tone from context. Use references, connectors and grammatical clues to trace how ideas develop and identify what fits a gap.",
+ "Writing":"Produce organised essays, articles, reviews and blog posts for the intended audience and purpose. Develop arguments and recommendations with supporting detail. Use coherent paragraphs, varied linking language and an appropriate register. Engage the reader when the task calls for a personal style.",
+ "Use of English":"Use zero and first conditionals, gerunds and infinitives, adverbs of degree, relative clauses and conjunctions accurately. Use modals and related forms to express ability, certainty, permission, obligation, prohibition, necessity and advice. Distinguish simple and continuous forms of the Present Perfect and Past Perfect. Use relevant vocabulary, collocations, phrasal verbs, negative prefixes and suffixes that form nouns for people.",
+ "Exam Strategies":"Predict what to listen for and confirm answers with evidence. Read for overall meaning before scanning for detail. Use context, reference words and connectors to infer meaning and check gaps. Identify the grammar and meaning required before selecting a form. Justify opinions, comparisons and recommendations, and invite the speaking partner to contribute."};
+function teensB2Assess(cid,name){var sk=STATE.skills[cid]||{};var out={};
+ B2_SKILLS.forEach(function(s){var prof=0,dev=0;['4','5','6','7','8'].forEach(function(p){var r=(sk[p]||{})[name];if(r){var v=r[s];if(v==='Proficient')prof++;else if(v==='Developing')dev++;}});out[s]=(prof+dev===0)?'Not assessed':(prof>=dev?'Proficient':'Developing');});
+ return out;}
+function teensB2Report(cid,name){
+ var c=getClass(cid);var f=parentFirst(cid,name);var rst=reportStats(cid,name);
+ var logo=(document.querySelector('.logo-img')||{}).src||'';
+ var assess=teensB2Assess(cid,name);
+ var note=stripDashes(aiGet(cid,name,'devnote2',semesterCur())||parentDevNoteText(cid,name));
+ var noteHtml=note.split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 8px">'+esc(p.trim())+'</p>';}).join('');
+ var pbl=aiGet(cid,'__class__','pbl','2-2026');
+ var my=(new Date()).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+ var focusRows=B2_SKILLS.map(function(s){return '<tr><td class="sk">'+esc(s)+'</td><td>'+esc(B2_FOCUS[s])+'</td></tr>';}).join('');
+ var aRows=B2_SKILLS.map(function(s){var v=assess[s];return '<tr><td class="sk">'+esc(s)+'</td><td class="ck">'+(v==='Proficient'?'✓':'')+'</td><td class="ck">'+(v==='Developing'?'✓':'')+'</td></tr>';}).join('');
+ return `<div class="card rpt-card rpt-b2">
+  <div class="b2head">${logo?`<img src="${logo}" style="height:34px;width:auto">`:''}<div><div class="b2school">Kid's Garden – Escola de Inglês</div><div class="b2addr">Avenida Barão do Rio Branco, 309 – São José dos Campos / SP</div></div></div>
+  <div class="b2title">STUDENT PROGRESS REPORT · Teens B2 · 2026</div>
+  <div class="b2meta"><b>Student:</b> ${esc(displayName(cid,name))} &nbsp;·&nbsp; <b>Teacher:</b> ${esc(c.teacher)}</div>
+  ${pbl?`<h3 class="b2h">Project-Based Learning & Semester Themes</h3><div class="b2narr">${esc(pbl).split(/\n\s*\n/).map(function(p){return '<p style="margin:0 0 8px">'+p+'</p>';}).join('')}</div>`:''}
+  <h3 class="b2h">Cambridge Assessed Competencies (Units 5–9)</h3>
+  <p class="b2intro">At B2 level, learners analyse information, infer meaning from context and produce well-structured spoken and written texts with grammatical range and accuracy. The areas assessed this semester were:</p>
+  <table class="b2tbl"><tr><th class="sk">Skill</th><th>Learning focus</th></tr>${focusRows}</table>
+  <h3 class="b2h">Assessment</h3>
+  <table class="b2tbl b2assess"><tr><th class="sk">Skill</th><th class="ck">Proficient</th><th class="ck">Developing</th></tr>${aRows}</table>
+  <h3 class="b2h">Teacher's Comments</h3>
+  <div class="b2narr">${noteHtml}</div>
+  <h3 class="b2h">Attendance</h3>
+  <div class="b2att">${rst.attRate==null?'—':rst.attRate+'%'} attendance this semester.</div>
+  <div class="b2foot">${esc(my)}</div>
+ </div>`;}
 function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  const c=getClass(cid);const L=LEVELS[c.level]||{};const st=studentStats(cid,name);const rst=reportStats(cid,name);const set=SKILLSETS[c.level]||SKILLSETS.K1;
  const skl=STATE.skills[cid]||{};const skillSummary={};
  Object.values(skl).forEach(per=>{const r=per[name];if(r)Object.entries(r).forEach(([s,v])=>{if(v&&v!=='Not assessed'){if(v==='Proficient'||skillSummary[s]!=='Proficient')skillSummary[s]=v;}});});
  const tests=[];const t=STATE.tests[cid]||{};Object.entries(t).forEach(([u,rows])=>{const r=rows.find(x=>x.student===name);if(r)tests.push({u,...r});});
  const f=parentFirst(cid,name);
+ if(c.level==='TeensB2')return teensB2Report(cid,name);
  let S='';
  /* Teens B2: the "How X is doing" summary is removed (its numbers can differ from the Attendance
     section when some classes were not recorded); the development note carries the narrative instead. */
