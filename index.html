@@ -3794,7 +3794,7 @@ function parentReportCard(cid,name,sel){const inc=k=>!sel||sel[k]!==false;
  var _t2=c.level==='TeensB2';
  var _idrow=_t2
   ? `<div class="row c2" style="margin-bottom:4px"><div><label class="fl">Student</label><div style="font-size:19px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div>`
-  : `<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div>`;
+  : `<div class="row c2" style="margin-bottom:6px"><div><label class="fl">Student</label><div style="font-size:20px;font-weight:800;color:var(--navy)">${esc(displayName(cid,name))}</div></div><div><label class="fl">Age</label><div>${(function(){var a=ageOfStudent(cid,name);return a!=null?esc(a+' years old'):esc(c.age||L.age||'');})()}</div><div style="margin-top:6px"><label class="fl">Teacher</label><div>${esc(c.teacher)}</div></div></div></div>`;
  var _top=_t2?'':`<div class="muted small">${semesterLabel()} · reflects this semester's classes</div>`;
  var _foot=_t2
   ? `<hr class="sep"><p class="center muted small">${esc((new Date()).toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</p>`
